@@ -5,7 +5,13 @@ templates can show it right under the input.
 """
 from django import forms
 from django.contrib.auth import authenticate, password_validation
-from django.contrib.auth.forms import AuthenticationForm, BaseUserCreationForm, PasswordChangeForm
+from django.contrib.auth.forms import (
+    AuthenticationForm,
+    BaseUserCreationForm,
+    PasswordChangeForm,
+    PasswordResetForm,
+    SetPasswordForm,
+)
 
 from .models import (
     User,
@@ -133,6 +139,9 @@ class LoginForm(StyledFormMixin, AuthenticationForm):
         password = self.cleaned_data.get("password")
         if email and password:
             self.cleaned_data["username"] = email
+            account = User.objects.filter(email=email, deleted_at__isnull=True).first()
+            if account and account.is_locked():                       # story 1.6: even the right password waits
+                raise self.locked_error(account)
             self.user_cache = authenticate(self.request, username=email, password=password)
             if self.user_cache is None:
                 suspended = User.objects.filter(email=email, is_active=False, deleted_at__isnull=True).first()
@@ -141,9 +150,23 @@ class LoginForm(StyledFormMixin, AuthenticationForm):
                     raise forms.ValidationError(
                         f"Your account has been suspended by an administrator.{reason}", code="inactive"
                     )
+                if account:
+                    account.register_failed_login()
+                    if account.is_locked():
+                        raise self.locked_error(account)
                 raise self.get_invalid_login_error()
             self.confirm_login_allowed(self.user_cache)
+            self.user_cache.reset_login_failures()
         return self.cleaned_data
+
+    @staticmethod
+    def locked_error(account):
+        from django.utils import timezone
+        until = timezone.localtime(account.locked_until).strftime("%H:%M")
+        return forms.ValidationError(
+            f"Too many wrong passwords: this account is locked for {User.LOCK_MINUTES} minutes. "
+            f"Try again at {until}, or reset your password.", code="locked",
+        )
 
 
 # --------------------------------------------------------------------------- #
@@ -196,6 +219,22 @@ class ProfileForm(StyledFormMixin, PhoneFieldMixin, EmailFieldMixin, IdDocumentM
 
 
 class StyledPasswordChangeForm(StyledFormMixin, PasswordChangeForm):
+    pass
+
+
+class StyledPasswordResetForm(StyledFormMixin, PasswordResetForm):
+    """Story 1.5 · ask for a reset link (same answer whether the e-mail exists or not)."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["email"].label = "E-mail address"
+        self.fields["email"].widget.attrs.update(autofocus=True, placeholder="you@example.com")
+
+    def get_users(self, email):
+        return (u for u in super().get_users(email) if u.deleted_at is None)
+
+
+class StyledSetPasswordForm(StyledFormMixin, SetPasswordForm):
     pass
 
 
@@ -282,3 +321,28 @@ class CreateAdminForm(StyledFormMixin, EmailFieldMixin, BaseUserCreationForm):
 
 class SearchForm(forms.Form):
     q = forms.CharField(required=False, max_length=100)
+
+
+class UserFilterForm(forms.Form):
+    """Story 1.11 · every filter of the administrators' users list (all optional, combinable)."""
+
+    SORTS = [("newest", "Newest first"), ("oldest", "Oldest first"), ("name", "Name A → Z"), ("-name", "Name Z → A")]
+
+    q = forms.CharField(label="Search", required=False, max_length=100)
+    type = forms.ChoiceField(label="Type", required=False, choices=[("", "All types")] + list(User.UserType.choices))
+    status = forms.ChoiceField(label="Status", required=False, choices=[("", "All statuses")] + list(User.AccountStatus.choices))
+    identity = forms.ChoiceField(label="Identity", required=False,
+                                 choices=[("", "Any identity"), ("verified", "Verified"), ("pending", "Pending")])
+    email = forms.ChoiceField(label="E-mail", required=False,
+                              choices=[("", "Any e-mail"), ("confirmed", "Confirmed"), ("unconfirmed", "Not confirmed")])
+    city = forms.CharField(label="City", required=False, max_length=100)
+    joined_from = forms.DateField(label="Signed up from", required=False, widget=DATE_INPUT)
+    joined_to = forms.DateField(label="to", required=False, widget=DATE_INPUT)
+    sort = forms.ChoiceField(label="Sort", required=False, choices=SORTS)
+
+    def clean(self):
+        data = super().clean()
+        start, end = data.get("joined_from"), data.get("joined_to")
+        if start and end and start > end:
+            data["joined_from"], data["joined_to"] = end, start      # a reversed range is still meant
+        return data

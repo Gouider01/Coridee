@@ -6,7 +6,7 @@ from django.contrib.auth import login, logout
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.db.models import Q
+from django.core.paginator import Paginator
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
@@ -20,12 +20,16 @@ from .forms import (
     DeleteAccountForm,
     LoginForm,
     ProfileForm,
-    SearchForm,
     SignUpForm,
     StyledPasswordChangeForm,
+    StyledPasswordResetForm,
+    StyledSetPasswordForm,
     SuspendForm,
 )
+from . import exports
+from .emails import send_confirmation, user_from_token
 from .models import User
+from .queries import active_filters, filter_users, members, user_stats
 
 
 def admin_required(view):
@@ -57,9 +61,11 @@ def signup(request):
     form = SignUpForm(request.POST or None, request.FILES or None)
     if request.method == "POST" and form.is_valid():
         user = form.save()
+        user.mark_email_unconfirmed()                   # story 1.4: the visitor proves the address
+        send_confirmation(request, user)
         login(request, user, backend="django.contrib.auth.backends.ModelBackend")
         messages.success(request, f"Welcome to CoRide, {user.first_name}! Your account is ready. "
-                                  "Our team will check your ID soon.")
+                                  "Our team will check your ID soon. Confirm your e-mail with the link we sent you.")
         return redirect("users:profile")
     return render(request, "users/signup.html", {"form": form})
 
@@ -101,7 +107,12 @@ def profile_edit(request):
     if request.method == "POST" and form.is_valid():
         was_verified = request.user.identity_verified
         identity_changed = form.identity_changed
+        email_changed = "email" in form.changed_data
         form.save()
+        if email_changed:                               # story 1.4: a new address must be confirmed again
+            request.user.mark_email_unconfirmed()
+            send_confirmation(request, request.user)
+            messages.info(request, f"We sent a confirmation link to {request.user.email}.")
         if was_verified and identity_changed:
             messages.warning(request, "Profile saved. Because you changed your ID document, "
                                       "our team will verify your identity again.")
@@ -119,6 +130,58 @@ class PasswordChangeView(auth_views.PasswordChangeView):
     def form_valid(self, form):
         messages.success(self.request, "Your password has been changed.")
         return super().form_valid(form)
+
+
+# ---- Story 1.5 · reset my password by e-mail (Django's token links, valid 1 hour) ----
+class PasswordResetView(auth_views.PasswordResetView):
+    template_name = "users/password_reset/form.html"
+    form_class = StyledPasswordResetForm
+    email_template_name = "users/password_reset/email.txt"
+    subject_template_name = "users/password_reset/subject.txt"
+    success_url = reverse_lazy("users:password_reset_done")
+
+
+class PasswordResetDoneView(auth_views.PasswordResetDoneView):
+    template_name = "users/password_reset/done.html"
+
+
+class PasswordResetConfirmView(auth_views.PasswordResetConfirmView):
+    template_name = "users/password_reset/confirm.html"
+    form_class = StyledSetPasswordForm
+    success_url = reverse_lazy("users:password_reset_complete")
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        form.user.reset_login_failures()                    # a new password also lifts the login lock (1.6)
+        return response
+
+
+class PasswordResetCompleteView(auth_views.PasswordResetCompleteView):
+    template_name = "users/password_reset/complete.html"
+
+
+# ---- Story 1.4 · confirm my e-mail ----------------------------------------------
+def confirm_email(request, token):
+    person = user_from_token(token)
+    if person is None:
+        messages.error(request, "This confirmation link is not valid: it is too old, damaged, "
+                                "or made for another e-mail address. Ask for a new one from your profile.")
+        return redirect("users:profile" if request.user.is_authenticated else "users:login")
+    if not person.email_confirmed:
+        person.confirm_email()
+    messages.success(request, f"Thank you, {person.email} is confirmed.")
+    return redirect("users:profile" if request.user.is_authenticated else "users:login")
+
+
+@login_required
+@require_POST
+def resend_confirmation(request):
+    if request.user.email_confirmed:
+        messages.info(request, "Your e-mail address is already confirmed.")
+    else:
+        send_confirmation(request, request.user)
+        messages.success(request, f"A new confirmation link was sent to {request.user.email}.")
+    return redirect(request.POST.get("next") or "users:profile")
 
 
 @login_required
@@ -158,24 +221,46 @@ def identity_document(request, pk, kind):
 # --------------------------------------------------------------------------- #
 # Administration
 # --------------------------------------------------------------------------- #
+USERS_PER_PAGE = 10
+
+
 @admin_required
 def manage_list(request):
-    search = SearchForm(request.GET or None)
-    people = User.objects.filter(deleted_at__isnull=True).select_related("verified_by")
-    q = search.cleaned_data["q"].strip() if search.is_valid() else ""
-    if q:
-        people = people.filter(
-            Q(first_name__icontains=q) | Q(last_name__icontains=q)
-            | Q(email__icontains=q) | Q(phone_number__icontains=q.replace(" ", ""))
-        )
-    members = User.objects.filter(deleted_at__isnull=True)
+    """Story 1.11 · filters, advanced search, sort and pagination (10 per page)."""
+    people, form = filter_users(request.GET)
+    page = Paginator(people, USERS_PER_PAGE).get_page(request.GET.get("page"))
+    querystring = request.GET.copy()
+    querystring.pop("page", None)
+    everyone = members()
     return render(request, "users/manage/list.html", {
-        "people": people, "q": q, "search": search,
-        "total": members.count(),
-        "verified_count": members.filter(identity_verified=True).count(),
-        "pending_count": members.filter(identity_verified=False).exclude(user_type=User.UserType.ADMINISTRATOR).count(),
-        "suspended_count": members.filter(account_status=User.AccountStatus.SUSPENDED).count(),
+        "page": page, "people": page.object_list, "form": form, "email_filter": True,
+        "chips": active_filters(form), "querystring": querystring.urlencode(),
+        "page_range": page.paginator.get_elided_page_range(page.number, on_each_side=2, on_ends=1),
+        "total": everyone.count(),
+        "verified_count": everyone.filter(identity_verified=True).count(),
+        "pending_count": everyone.filter(identity_verified=False).exclude(user_type=User.UserType.ADMINISTRATOR).count(),
+        "suspended_count": everyone.filter(account_status=User.AccountStatus.SUSPENDED).count(),
     })
+
+
+@admin_required
+def manage_stats(request):
+    """Story 1.7 · user statistics by type, status, identity, city and month."""
+    stats = user_stats()
+    return render(request, "users/manage/stats.html", {"s": stats})
+
+
+@admin_required
+def manage_export(request, fmt):
+    """Story 6.1 · the filtered list (every page) as CSV, Excel or a PDF report."""
+    if fmt not in ("csv", "xlsx", "pdf"):
+        raise Http404("Unknown export format.")
+    people, form = filter_users(request.GET)
+    if fmt == "csv":
+        return exports.export_csv(people)
+    if fmt == "xlsx":
+        return exports.export_xlsx(people)
+    return exports.export_pdf(people, user_stats(), active_filters(form), request.user)
 
 
 @admin_required
@@ -230,6 +315,16 @@ def manage_suspend(request, pk):
         messages.success(request, f"{person.get_full_name()} has been suspended and can no longer log in.")
         return redirect("users:manage_detail", pk=person.pk)
     return render(request, "users/manage/suspend.html", {"form": form, "person": person})
+
+
+@admin_required
+@require_POST
+def manage_unlock(request, pk):
+    """Story 1.6 · lift the 15-minute lock before it ends."""
+    person = get_object_or_404(User, pk=pk, deleted_at__isnull=True)
+    person.reset_login_failures()
+    messages.success(request, f"{person.get_full_name()} can log in again.")
+    return redirect("users:manage_detail", pk=person.pk)
 
 
 @admin_required
