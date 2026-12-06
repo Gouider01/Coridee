@@ -1,0 +1,11 @@
+{% autoescape off %}Hello {{ user.first_name }},
+
+Someone asked to reset the password of your CoRide account ({{ user.email }}).
+Open this link to choose a new password (valid for 1 hour):
+
+{{ protocol }}://{{ domain }}{% url 'users:password_reset_confirm' uidb64=uid token=token %}
+
+If it was not you, ignore this e-mail: your password does not change.
+
+The CoRide team
+{% endautoescape %}

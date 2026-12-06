@@ -1,0 +1,21 @@
+{% extends "users/password_reset/base.html" %}
+{% block title %}Choose a new password{% endblock %}
+{% block panel %}
+{% if validlink %}
+  <h1 class="auth__title">Choose a new password</h1>
+  <p class="auth__lede">At least 8 characters, not only digits, not too common.</p>
+  <form class="form mt-6" method="post" novalidate>
+    {% csrf_token %}
+    {% include "partials/_form_errors.html" %}
+    <div class="stack stack--sm">
+      {% include "partials/_field.html" with field=form.new_password1 %}
+      {% include "partials/_field.html" with field=form.new_password2 %}
+    </div>
+    <button type="submit" class="btn btn--primary btn--block">Save my new password</button>
+  </form>
+{% else %}
+  <h1 class="auth__title">This link is no longer valid</h1>
+  <p class="auth__lede">It has already been used or is more than 1 hour old. Ask for a new one.</p>
+  <a class="btn btn--primary btn--block mt-6" href="{% url 'users:password_reset' %}">Send me a new link</a>
+{% endif %}
+{% endblock %}

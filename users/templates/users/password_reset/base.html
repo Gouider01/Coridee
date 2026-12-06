@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block footer %}{% endblock %}
+{% block body_class %}no-band{% endblock %}
+
+{% block main %}
+<div class="auth">
+  {% include "users/_auth_side.html" with claim="Back on the road in a minute." sub="We send a link to your e-mail address. Open it and choose a new password." %}
+  <div class="auth__main">
+    <div class="auth__panel auth__panel--sm">
+      {% include "partials/_messages.html" %}
+      {% block panel %}{% endblock %}
+    </div>
+  </div>
+</div>
+{% endblock %}

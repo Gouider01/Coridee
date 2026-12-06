@@ -77,6 +77,12 @@ DATABASES = {
 AUTH_USER_MODEL = "users.User"
 LOGIN_URL = "users:login"
 LOGIN_REDIRECT_URL = "users:profile"
+
+# E-mails (Module 1, Sprint 2: password reset 1.5, e-mail confirmation 1.4).
+# Development: e-mails are printed in the terminal that runs the server. No SMTP.
+EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+DEFAULT_FROM_EMAIL = "CoRide <no-reply@coride.tn>"
+PASSWORD_RESET_TIMEOUT = 3600          # reset links are valid 1 hour
 LOGOUT_REDIRECT_URL = "home"
 
 AUTH_PASSWORD_VALIDATORS = [
