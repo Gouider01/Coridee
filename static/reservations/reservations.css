@@ -1,0 +1,30 @@
+/* Module 4 - Reservations · Sprint 2: QR ticket, scan page, no-show badges. Shared design tokens only. */
+.qrticket { display: grid; gap: var(--s-5); justify-items: center; text-align: center; padding: var(--s-6) var(--s-4); }
+.qrticket__qr { background: #fff; padding: var(--s-3); border-radius: var(--r-lg, 16px); border: 1px solid var(--line);
+  width: min(100%, 320px); box-shadow: var(--shadow-sm, 0 1px 3px rgba(13, 28, 84, .12)); }
+.qrticket__qr .qr, .qr { display: block; width: 100%; height: auto; }
+.qrticket__code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.75rem;
+  font-weight: 700; letter-spacing: .22em; color: var(--text); }
+.qrticket__route { font-weight: 600; color: var(--text); }
+.qrticket--used .qrticket__qr { opacity: .35; filter: grayscale(1); }
+.qrticket-mini { width: 132px; flex: none; background: #fff; padding: 8px; border-radius: 12px; border: 1px solid var(--line); }
+.qrticket-inline { display: flex; gap: var(--s-4); align-items: center; flex-wrap: wrap; margin-top: var(--s-4); }
+
+.noshow { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; font-size: var(--t-xs, .75rem);
+  font-weight: 600; background: var(--cobalt-100, #e8eefc); color: var(--cobalt-700, #1d3f8f); white-space: nowrap; }
+.noshow--warning { background: #fff3d6; color: #8a5a00; }
+.noshow--blocked { background: #fde4ea; color: #a1163a; }
+
+.alert-box { padding: var(--s-4); border-radius: var(--r-md, 12px); border: 1px solid var(--line); background: var(--cobalt-100, #e8eefc); }
+.alert-box--warning { background: #fff3d6; border-color: #f0c96b; color: #5c3b00; }
+.alert-box--danger { background: #fde4ea; border-color: #f0a3b6; color: #7d0f2c; }
+.alert-box p { margin: 0; }
+
+.scan-grid { display: grid; gap: var(--s-5); }
+@media (min-width: 860px) { .scan-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.scan-camera { display: none; gap: var(--s-3); }
+.scan-camera.is-ready { display: grid; }
+.scan-camera video { width: 100%; max-height: 320px; border-radius: 12px; background: #0d1c54; object-fit: cover; }
+.scan-code-input { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .15em; text-transform: uppercase; }
+.scan-verdict { display: grid; gap: var(--s-3); justify-items: start; }
+.mb-4 { margin-bottom: var(--s-4); }

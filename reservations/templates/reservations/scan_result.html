@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Ticket {{ r.ticket_code }}{% endblock %}
+{% block page_class %} page--narrow{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'reservations/reservations.css' %}">{% endblock %}
+{% block content %}
+<a class="crumb" href="{% url 'reservations:scan' %}"><svg class="icon icon--sm" aria-hidden="true"><use href="#i-arrow-left"/></svg>Scan another ticket</a>
+<header class="page-head"><div>
+  <h1 class="page-head__title">Ticket {{ r.ticket_code }}</h1>
+  <p class="page-head__lede"><span class="badge badge--{{ r.badge }}">{{ r.get_status_display }}</span></p>
+</div></header>
+<section class="sheet">
+  <dl class="dl dl--2">
+    <div class="dl__item"><dt>Passenger</dt><dd>{{ r.passenger.get_full_name }}</dd></div>
+    <div class="dl__item"><dt>Seats</dt><dd>{{ r.seats }}</dd></div>
+    <div class="dl__item"><dt>Trip</dt><dd>{{ r.trip.departure_city }} → {{ r.trip.arrival_city }}</dd></div>
+    <div class="dl__item"><dt>Departure</dt><dd>{{ r.trip.departure_datetime|date:"l j F Y, H:i" }}</dd></div>
+    <div class="dl__item"><dt>To collect</dt><dd>{{ r.total_price }} TND</dd></div>
+    <div class="dl__item"><dt>Past no-shows</dt><dd>{{ passenger_no_shows }}</dd></div>
+  </dl>
+  <div class="scan-verdict mt-6">
+    {% if allowed %}
+      <p class="alert-box"><strong>Valid ticket.</strong> Check that the passenger matches, then confirm.</p>
+      <form method="post">{% csrf_token %}<button class="btn btn--trust" type="submit"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Confirm boarding</button></form>
+    {% elif r.status == 'BOARDED' %}
+      <p class="alert-box"><strong>Already on board</strong> since {{ r.boarded_at|date:"j M Y, H:i" }}.</p>
+    {% else %}
+      <p class="alert-box alert-box--danger" role="alert"><strong>Cannot board.</strong> {{ reason }}</p>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

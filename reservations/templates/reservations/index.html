@@ -1,5 +1,7 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}My bookings{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'reservations/reservations.css' %}">{% endblock %}
 {% block content %}
 <header class="page-head">
   <div>
@@ -12,6 +14,13 @@
     <a class="btn btn--primary" href="{% url 'reservations:available' %}"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Book a seat</a>
   </div>
 </header>
+{% if blocked_until %}
+<p class="alert-box alert-box--danger mb-4" role="alert"><strong>Booking suspended.</strong> You missed {{ no_show_limit }} trips in {{ no_show_days }} days. You can book again on {{ blocked_until|date:"j F Y" }}.</p>
+{% elif no_shows and no_show_level == 'warning' %}
+<p class="alert-box alert-box--warning mb-4" role="alert"><strong>Warning.</strong> You have {{ no_shows }} no-shows in the last {{ no_show_days }} days. At {{ no_show_limit }}, booking is suspended.</p>
+{% elif no_shows %}
+<p class="alert-box mb-4">You have {{ no_shows }} no-show in the last {{ no_show_days }} days. Cancel at least 2 hours before departure if you cannot come.</p>
+{% endif %}
 <div class="stats">
   <div class="stat"><span class="stat__glyph stat__glyph--cobalt"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg></span><div><b>{{ total }}</b><span>Bookings</span></div></div>
   <div class="stat"><span class="stat__glyph stat__glyph--saffron"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg></span><div><b>{{ pending_count }}</b><span>Pending</span></div></div>
@@ -36,6 +45,7 @@
         <td><span class="badge badge--{{ r.badge }}">{{ r.get_status_display }}</span></td>
         <td class="table__end nowrap">
           <a class="btn btn--ghost btn--sm" href="{% url 'reservations:detail' r.pk %}">Open</a>
+          {% if r.has_ticket and r.status != 'COMPLETED' %}<a class="btn btn--secondary btn--sm" href="{% url 'reservations:ticket' r.pk %}">Ticket</a>{% endif %}
           {% if r.cancel_allowed %}<a class="btn btn--danger btn--sm" href="{% url 'reservations:cancel' r.pk %}">Cancel</a>{% endif %}
         </td>
       </tr>

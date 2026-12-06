@@ -1,6 +1,8 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Booking #{{ r.pk }}{% endblock %}
 {% block page_class %} page--narrow{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'reservations/reservations.css' %}">{% endblock %}
 {% block content %}
 {% if user.is_administrator %}
   <a class="crumb" href="{% url 'reservations:manage' %}"><svg class="icon icon--sm" aria-hidden="true"><use href="#i-arrow-left"/></svg>All reservations</a>
@@ -31,6 +33,9 @@
         <div class="dl__item"><dt>Driver phone</dt><dd>{{ r.trip.driver.formatted_phone|default:"—" }}</dd></div>
       {% endif %}
     </dl>
+    {% if r.status == 'BOARDED' %}<p class="small mt-4"><strong>Boarded</strong> on {{ r.boarded_at|date:"j M Y, H:i" }}.</p>{% endif %}
+    {% if r.status == 'NO_SHOW' %}<p class="small mt-4"><strong>No-show</strong> recorded on {{ r.no_show_at|date:"j M Y, H:i" }}.</p>{% endif %}
+    {% if passenger_no_shows is not None %}<p class="small muted mt-4">Passenger no-shows in the last 90 days: <span class="noshow">{{ passenger_no_shows }}</span></p>{% endif %}
     {% if not show_phones %}<p class="small muted mt-4">Phone numbers are shown once the driver accepts the request.</p>{% endif %}
 
     <div class="actions mt-6">
@@ -40,6 +45,15 @@
       {% if is_driver and r.is_pending %}
         <form method="post" action="{% url 'reservations:accept' r.pk %}">{% csrf_token %}<button class="btn btn--trust" type="submit"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Accept</button></form>
         <form method="post" action="{% url 'reservations:refuse' r.pk %}">{% csrf_token %}<button class="btn btn--secondary" type="submit"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg>Refuse</button></form>
+      {% endif %}
+      {% if is_owner and r.has_ticket %}
+        <a class="btn btn--primary" href="{% url 'reservations:ticket' r.pk %}"><svg class="icon" aria-hidden="true"><use href="#i-id"/></svg>Show my QR ticket</a>
+      {% endif %}
+      {% if is_driver and r.status == 'ACCEPTED' %}
+        <a class="btn btn--secondary" href="{% url 'reservations:scan_ticket' r.ticket_code %}"><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>Check the ticket</a>
+      {% endif %}
+      {% if no_show_allowed %}
+        <form method="post" action="{% url 'reservations:no_show' r.pk %}">{% csrf_token %}<button class="btn btn--danger" type="submit">Mark as no-show</button></form>
       {% endif %}
       {% if is_owner and r.is_active %}
         <div class="actions__danger"><a class="btn btn--danger" href="{% url 'reservations:cancel' r.pk %}">Cancel booking</a></div>

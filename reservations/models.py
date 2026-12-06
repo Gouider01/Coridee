@@ -65,11 +65,16 @@ class Reservation(models.Model):
     reservation_date = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     cancelled_at = models.DateTimeField(null=True, blank=True)
+    boarded_at = models.DateTimeField(null=True, blank=True)    # Sprint 2 · 4.4: QR ticket scanned
+    no_show_at = models.DateTimeField(null=True, blank=True)    # Sprint 2 · 4.5: driver marked a no-show
 
     objects = ReservationQuerySet.as_manager()
 
     class Meta:
         ordering = ["-reservation_date"]
+        indexes = [
+            models.Index(fields=["status", "no_show_at"], name="resa_status_noshow_idx"),
+        ]
         constraints = [
             # A passenger cannot have two open bookings on the same trip.
             models.UniqueConstraint(
@@ -99,6 +104,16 @@ class Reservation(models.Model):
     @property
     def is_active(self):
         return self.status in ACTIVE
+
+    @property
+    def is_accepted(self):
+        return self.status == ReservationStatus.ACCEPTED
+
+    @property
+    def has_ticket(self):
+        """The QR ticket exists from acceptance until the booking is closed."""
+        return bool(self.ticket_code) and self.status in (
+            ReservationStatus.ACCEPTED, ReservationStatus.BOARDED, ReservationStatus.COMPLETED)
 
     @property
     def holds_seats(self):

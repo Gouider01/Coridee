@@ -10,29 +10,51 @@ Pages
   /reservations/requests/        driver     Â· requests received, accept or refuse
   /reservations/manage/          admin      Â· all reservations, search, delete
 """
+from datetime import timedelta
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
 from django.db.models import Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from trips.models import Trip
 from users.views import admin_required
 
-from .forms import ReservationFilterForm, SeatsForm
+from . import exports
+from .forms import ReservationFilterForm, SeatsForm, TicketCodeForm
 from .models import Reservation, ReservationStatus
+from .qr import qr_svg
+from .queries import active_filters, all_reservations, filter_reservations, reservation_stats
 from .services import (
+    BOARDING_OPENS_HOURS,
+    NO_SHOW_LIMIT,
+    NO_SHOW_WINDOW_DAYS,
     ReservationError,
     accept_request,
+    board_passenger,
     book_seats,
+    booking_blocked_until,
+    can_board,
     can_cancel,
+    can_mark_no_show,
     cancel_booking,
     delete_reservation,
+    find_by_ticket,
+    mark_no_show,
+    no_show_count,
+    no_show_counts,
+    no_show_level,
     refuse_request,
     update_seats,
 )
+
+RESERVATIONS_PER_PAGE = 15
 
 
 def _passenger_required(view):
@@ -82,6 +104,16 @@ def _filtered(request, queryset):
     return queryset, q, status
 
 
+def _page_context(request, page):
+    """`querystring` (the GET without `page`) keeps the filters when the page changes."""
+    querystring = request.GET.copy()
+    querystring.pop("page", None)
+    return {
+        "querystring": querystring.urlencode(),
+        "page_range": page.paginator.get_elided_page_range(page.number, on_each_side=2, on_ends=1),
+    }
+
+
 # --------------------------------------------------------------------------- #
 # Passenger
 # --------------------------------------------------------------------------- #
@@ -95,11 +127,16 @@ def index(request):
     reservations, q, status = _filtered(request, mine)
     for r in reservations:
         r.cancel_allowed, r.cancel_reason = can_cancel(r)
+    misses = no_show_count(request.user)
     return render(request, "reservations/index.html", {
         "reservations": reservations, "q": q, "status": status,
         "statuses": ReservationStatus.choices, "total": mine.count(),
         "pending_count": mine.filter(status=ReservationStatus.PENDING).count(),
         "accepted_count": mine.filter(status=ReservationStatus.ACCEPTED).count(),
+        # Sprint 2 · 4.5: the passenger sees their own no-shows and the penalty rule.
+        "no_shows": misses, "no_show_level": no_show_level(misses),
+        "blocked_until": booking_blocked_until(request.user),
+        "no_show_limit": NO_SHOW_LIMIT, "no_show_days": NO_SHOW_WINDOW_DAYS,
     })
 
 
@@ -141,8 +178,11 @@ def detail(request, pk):
     if not (is_owner or is_driver or user.is_administrator):
         raise PermissionDenied
     cancel_allowed, cancel_reason = can_cancel(reservation)
+    no_show_allowed, no_show_reason = can_mark_no_show(reservation)
     return render(request, "reservations/detail.html", {
         "r": reservation, "is_owner": is_owner, "is_driver": is_driver,
+        "no_show_allowed": no_show_allowed and is_driver, "no_show_reason": no_show_reason,
+        "passenger_no_shows": no_show_count(reservation.passenger) if (is_driver or user.is_administrator) else None,
         "cancel_allowed": cancel_allowed and is_owner, "cancel_reason": cancel_reason,
         # The phone number is shown only once the driver accepted (privacy rule).
         "show_phones": reservation.status in (ReservationStatus.ACCEPTED, ReservationStatus.BOARDED,
@@ -195,10 +235,19 @@ def driver_requests(request):
     Reservation.objects.expire_overdue()
     received = Reservation.objects.filter(trip__driver=request.user).select_related("trip", "passenger")
     reservations, q, status = _filtered(request, received)
+    page = Paginator(reservations, RESERVATIONS_PER_PAGE).get_page(request.GET.get("page"))
+    rows = list(page.object_list)
+    counts = no_show_counts({r.passenger_id for r in rows})
+    for r in rows:
+        r.passenger_no_shows = counts.get(r.passenger_id, 0)
+        r.no_show_level = no_show_level(r.passenger_no_shows)
+        r.can_no_show, _ = can_mark_no_show(r)
     return render(request, "reservations/requests.html", {
-        "reservations": reservations, "q": q, "status": status,
+        "reservations": rows, "q": q, "status": status, "page": page, **_page_context(request, page),
         "statuses": ReservationStatus.choices, "total": received.count(),
         "pending_count": received.filter(status=ReservationStatus.PENDING).count(),
+        "accepted_count": received.filter(status=ReservationStatus.ACCEPTED).count(),
+        "no_show_warning_limit": NO_SHOW_LIMIT,
     })
 
 
@@ -231,18 +280,34 @@ def refuse(request, pk):
 # --------------------------------------------------------------------------- #
 @admin_required
 def manage(request):
-    """All reservations on the platform."""
+    """All reservations on the platform · Sprint 2: advanced filters, sort, pagination, exports."""
     Reservation.objects.expire_overdue()
-    everything = Reservation.objects.select_related("trip", "trip__driver", "passenger")
-    reservations, q, status = _filtered(request, everything)
+    rows, form = filter_reservations(request.GET)
+    page = Paginator(rows, RESERVATIONS_PER_PAGE).get_page(request.GET.get("page"))
+    everything = all_reservations()
     return render(request, "reservations/manage.html", {
-        "reservations": reservations, "q": q, "status": status,
-        "statuses": ReservationStatus.choices, "total": everything.count(),
+        "page": page, "reservations": page.object_list, "form": form, "chips": active_filters(form),
+        **_page_context(request, page),
+        "total": everything.count(),
         "pending_count": everything.filter(status=ReservationStatus.PENDING).count(),
         "accepted_count": everything.filter(status=ReservationStatus.ACCEPTED).count(),
         "closed_count": everything.filter(status__in=[
             ReservationStatus.CANCELLED, ReservationStatus.REFUSED, ReservationStatus.EXPIRED]).count(),
+        "no_show_total": everything.filter(status=ReservationStatus.NO_SHOW).count(),
     })
+
+
+@admin_required
+def manage_export(request, fmt):
+    """Story 6.1 · the filtered list (every page) as CSV, Excel or a PDF report."""
+    if fmt not in ("csv", "xlsx", "pdf"):
+        raise Http404("Unknown export format.")
+    rows, form = filter_reservations(request.GET)
+    if fmt == "csv":
+        return exports.export_csv(rows)
+    if fmt == "xlsx":
+        return exports.export_xlsx(rows)
+    return exports.export_pdf(rows, reservation_stats(rows), active_filters(form), request.user)
 
 
 @admin_required
@@ -254,3 +319,74 @@ def manage_delete(request, pk):
         return redirect("reservations:manage")
     return render(request, "reservations/manage_delete.html", {"r": reservation})
 
+
+
+# --------------------------------------------------------------------------- #
+# Sprint 2 · 4.4 QR ticket
+# --------------------------------------------------------------------------- #
+@_passenger_required
+def ticket(request, pk):
+    """The passenger's ticket: big QR code (it opens the driver's scan page) + the code to read out."""
+    reservation = get_object_or_404(Reservation.objects.select_related("trip", "trip__driver"),
+                                    pk=pk, passenger=request.user)
+    if not reservation.has_ticket:
+        messages.error(request, "The ticket is available once the driver accepts your request.")
+        return redirect("reservations:detail", pk=pk)
+    scan_url = request.build_absolute_uri(reverse("reservations:scan_ticket", args=[reservation.ticket_code]))
+    return render(request, "reservations/ticket.html", {
+        "r": reservation, "qr": qr_svg(scan_url, f"QR code of ticket {reservation.ticket_code}"),
+        "boarding_opens": BOARDING_OPENS_HOURS,
+    })
+
+
+@_driver_required
+def scan(request):
+    """Manual entry of a ticket code (when the phone camera is not used)."""
+    form = TicketCodeForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        return redirect("reservations:scan_ticket", code=form.cleaned_data["code"])
+    expected = (Reservation.objects.filter(trip__driver=request.user, status=ReservationStatus.ACCEPTED,
+                                           trip__departure_datetime__gte=timezone.now() - timedelta(hours=6))
+                .select_related("trip", "passenger").order_by("trip__departure_datetime")[:8])
+    boarded = (Reservation.objects.filter(trip__driver=request.user, status=ReservationStatus.BOARDED)
+               .select_related("trip", "passenger").order_by("-boarded_at")[:5])
+    return render(request, "reservations/scan.html", {"form": form, "expected": expected, "boarded": boarded})
+
+
+@_driver_required
+def scan_ticket(request, code):
+    """GET: show who this ticket belongs to (a scan never changes anything by itself).
+    POST: the driver confirms and the passenger becomes BOARDED."""
+    reservation = find_by_ticket(code, request.user)
+    if reservation is None:
+        messages.error(request, "No ticket with this code on your trips.")
+        return redirect("reservations:scan")
+    if request.method == "POST":
+        try:
+            board_passenger(code, request.user)
+        except ReservationError as error:
+            messages.error(request, str(error))
+        else:
+            messages.success(request, f"{reservation.passenger.get_full_name()} is on board. Have a good trip!")
+        return redirect("reservations:scan_ticket", code=reservation.ticket_code)
+    allowed, reason = can_board(reservation)
+    return render(request, "reservations/scan_result.html", {
+        "r": reservation, "allowed": allowed, "reason": reason,
+        "passenger_no_shows": no_show_count(reservation.passenger),
+    })
+
+
+# --------------------------------------------------------------------------- #
+# Sprint 2 · 4.5 no-shows
+# --------------------------------------------------------------------------- #
+@_driver_required
+@require_POST
+def no_show(request, pk):
+    reservation = get_object_or_404(Reservation, pk=pk, trip__driver=request.user)
+    try:
+        mark_no_show(pk, request.user)
+    except ReservationError as error:
+        messages.error(request, str(error))
+    else:
+        messages.success(request, f"{reservation.passenger.get_full_name()} is marked as a no-show. The seats are free again.")
+    return redirect("reservations:requests")

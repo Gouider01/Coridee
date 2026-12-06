@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Ticket · booking #{{ r.pk }}{% endblock %}
+{% block page_class %} page--narrow{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'reservations/reservations.css' %}">{% endblock %}
+{% block content %}
+<a class="crumb" href="{% url 'reservations:detail' r.pk %}"><svg class="icon icon--sm" aria-hidden="true"><use href="#i-arrow-left"/></svg>Booking #{{ r.pk }}</a>
+<header class="page-head"><div>
+  <h1 class="page-head__title">Your ticket</h1>
+  <p class="page-head__lede"><span class="badge badge--{{ r.badge }}">{{ r.get_status_display }}</span></p>
+</div></header>
+<section class="sheet">
+  <div class="qrticket{% if r.status != 'ACCEPTED' %} qrticket--used{% endif %}">
+    <div class="qrticket__route">{{ r.trip.departure_city }} → {{ r.trip.arrival_city }}<br>
+      <span class="muted small">{{ r.trip.departure_datetime|date:"l j F Y, H:i" }} · {{ r.seats }} seat{{ r.seats|pluralize }} · {{ r.total_price }} TND</span></div>
+    <div class="qrticket__qr">{{ qr }}</div>
+    <div>
+      <div class="qrticket__code" aria-label="Ticket code">{{ r.ticket_code }}</div>
+      <p class="small muted">If the QR code cannot be scanned, read this code to the driver.</p>
+    </div>
+    {% if r.status == 'BOARDED' %}
+      <p class="alert-box"><strong>You are on board.</strong> Boarded on {{ r.boarded_at|date:"j M Y, H:i" }}.</p>
+    {% elif r.status == 'ACCEPTED' %}
+      <p class="small muted">Show this QR code to the driver at pickup. Boarding opens {{ boarding_opens }} hours before departure.</p>
+    {% endif %}
+    <button type="button" class="btn btn--secondary" onclick="window.print()"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>Print the ticket</button>
+  </div>
+</section>
+{% endblock %}

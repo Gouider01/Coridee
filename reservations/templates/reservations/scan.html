@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Scan a ticket{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'reservations/reservations.css' %}">{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <h1 class="page-head__title">Scan a ticket</h1>
+    <p class="page-head__lede">At pickup, scan the passenger's QR code to confirm they are on board.</p>
+  </div>
+  <a class="btn btn--secondary" href="{% url 'reservations:requests' %}">Requests received</a>
+</header>
+<div class="scan-grid">
+  <section class="sheet">
+    <div class="sheet__head"><h2 class="sheet__title">Scan or type the code</h2></div>
+    <div class="scan-camera" data-scan-camera data-scan-base="{% url 'reservations:scan' %}">
+      <video playsinline muted hidden></video>
+      <button type="button" class="btn btn--primary" data-scan-start>Scan with the camera</button>
+      <p class="small muted" data-scan-message></p>
+    </div>
+    <p class="small muted mt-4">You can also scan the QR code with your phone's camera app: it opens the check page directly.</p>
+    <form class="form mt-4" method="post" novalidate>
+      {% csrf_token %}
+      {% include "partials/_field.html" with field=form.code %}
+      <button class="btn btn--primary" type="submit">Check the ticket</button>
+    </form>
+  </section>
+  <section class="sheet sheet--flush">
+    <div class="sheet__head" style="padding:var(--s-4) var(--s-4) 0"><h2 class="sheet__title">Passengers expected</h2></div>
+    {% if expected %}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th scope="col">Passenger</th><th scope="col">Trip</th><th scope="col">Seats</th><th scope="col" class="table__end"><span class="visually-hidden">Open</span></th></tr></thead>
+      <tbody>{% for r in expected %}
+        <tr><td>{{ r.passenger.get_full_name }}</td>
+          <td>{{ r.trip.departure_city }} → {{ r.trip.arrival_city }}<span class="muted small"> · {{ r.trip.departure_datetime|date:"j M, H:i" }}</span></td>
+          <td>{{ r.seats }}</td>
+          <td class="table__end"><a class="btn btn--ghost btn--sm" href="{% url 'reservations:scan_ticket' r.ticket_code %}">Check</a></td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% else %}<div class="empty"><strong>Nobody expected</strong><p>Accepted passengers of your next trips appear here.</p></div>{% endif %}
+    {% if boarded %}
+    <div class="sheet__head" style="padding:var(--s-4) var(--s-4) 0"><h2 class="sheet__title">Recently boarded</h2></div>
+    <ul class="small" style="padding:var(--s-4)">
+      {% for r in boarded %}<li>{{ r.passenger.get_full_name }} · {{ r.trip.departure_city }} → {{ r.trip.arrival_city }} · {{ r.boarded_at|date:"j M, H:i" }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+</div>
+<script src="{% static 'reservations/scan.js' %}" defer></script>
+{% endblock %}
