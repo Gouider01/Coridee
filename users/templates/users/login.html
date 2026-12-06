@@ -19,6 +19,7 @@
         <div class="stack stack--sm">
           {% include "partials/_field.html" with field=form.username %}
           {% include "partials/_field.html" with field=form.password %}
+          <p class="auth__switch" style="text-align:right;margin:0"><a href="{% url 'users:password_reset' %}">Forgot your password?</a></p>
         </div>
         <input type="hidden" name="next" value="{{ next }}">
         <div class="stack stack--sm">

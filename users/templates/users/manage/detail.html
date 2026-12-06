@@ -11,6 +11,13 @@
       <div class="alert alert--error"><svg class="icon" aria-hidden="true"><use href="#i-ban"/></svg>
         <div><p><strong>Suspended.</strong> {{ person.suspension_reason }}</p></div></div>
     {% endif %}
+    {% if person.is_locked %}
+      <div class="alert alert--warning"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>
+        <div><p><strong>Locked until {{ person.locked_until|time:"H:i" }}</strong> after {{ person.failed_login_count }} wrong passwords in a row.</p>
+          <form method="post" action="{% url 'users:manage_unlock' person.pk %}" style="margin-top:var(--s-2)">{% csrf_token %}
+            <button type="submit" class="btn btn--secondary btn--sm"><svg class="icon icon--sm" aria-hidden="true"><use href="#i-undo"/></svg>Unlock now</button>
+          </form></div></div>
+    {% endif %}
   </div>
 
   <div class="stack">
