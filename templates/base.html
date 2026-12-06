@@ -20,6 +20,7 @@
     {% block main %}
       <div class="page{% block page_class %}{% endblock %}">
         {% include "partials/_messages.html" %}
+        {% include "users/_email_banner.html" %}
         {% block content %}{% endblock %}
       </div>
     {% endblock %}

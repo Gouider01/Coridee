@@ -1,0 +1,11 @@
+{% if user.is_authenticated and not user.email_confirmed %}
+<div class="alert alert--warning" role="status" style="margin-bottom:var(--s-5)">
+  <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>
+  <div style="display:flex;flex-wrap:wrap;gap:var(--s-3);align-items:center;justify-content:space-between;width:100%">
+    <p><strong>Confirm your e-mail address.</strong> We sent a link to {{ user.email }}.</p>
+    <form method="post" action="{% url 'users:resend_confirmation' %}">{% csrf_token %}
+      <button type="submit" class="btn btn--secondary btn--sm">Resend the link</button>
+    </form>
+  </div>
+</div>
+{% endif %}
