@@ -87,9 +87,9 @@ Same rules as Sprint 1: **validation on every form**, English UI, Cobalt Night d
 - [ ] **6.1** (trips part) Admin export of trips as CSV / Excel / PDF
 
 **Module 4 · Reservations** · Selim Aschi · `Gestion-Reservations` · `reservations/`
-- [ ] **4.4** QR ticket: the accepted booking's `ticket_code` shown as a QR code; the driver scans it at pickup → status `BOARDED` · 5 pts
-- [ ] **4.5** No-shows: the driver marks a passenger who did not come; count them and penalise repeat no-shows · 3 pts
-- [ ] **6.1** (reservations part) Admin export of reservations as CSV / Excel / PDF
+- [x] **4.4** QR ticket: the accepted booking's `ticket_code` shown as a QR code; the driver scans it at pickup → status `BOARDED` · 5 pts
+- [x] **4.5** No-shows: the driver marks a passenger who did not come; count them and penalise repeat no-shows · 3 pts
+- [x] **6.1** (reservations part) Admin export of reservations as CSV / Excel / PDF
 
 **Module 5 · Communication & reviews** · Ahmed Ridha Lazhari · `Gestion-Communication` · `communication/`
 - [ ] **5.4** Real-time messages (replace polling with WebSockets, e.g. Django Channels) and the average rating shown on profiles · 5 pts
