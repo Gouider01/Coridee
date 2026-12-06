@@ -1,0 +1,14 @@
+{% if page.paginator.num_pages > 1 %}
+<nav class="pager" aria-label="Pages">
+  <span class="count">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+  <ul class="pager__pages">
+    {% if page.has_previous %}<li><a href="?{% if querystring %}{{ querystring }}&amp;{% endif %}page={{ page.previous_page_number }}" rel="prev">← Previous</a></li>{% endif %}
+    {% for n in page_range %}
+      {% if n == page.paginator.ELLIPSIS %}<li><span class="pager__gap">…</span></li>
+      {% elif n == page.number %}<li><span aria-current="page">{{ n }}</span></li>
+      {% else %}<li><a href="?{% if querystring %}{{ querystring }}&amp;{% endif %}page={{ n }}">{{ n }}</a></li>{% endif %}
+    {% endfor %}
+    {% if page.has_next %}<li><a href="?{% if querystring %}{{ querystring }}&amp;{% endif %}page={{ page.next_page_number }}" rel="next">Next →</a></li>{% endif %}
+  </ul>
+</nav>
+{% endif %}
