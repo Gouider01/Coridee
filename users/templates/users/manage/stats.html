@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}User statistics{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'users/users.css' %}">{% endblock %}
+
+{% block content %}
+<header class="page-head">
+  <div>
+    <h1 class="page-head__title">User statistics</h1>
+    <p class="page-head__lede">Who uses CoRide, how fast it grows and how many identities are checked.</p>
+  </div>
+  <a class="btn btn--secondary" href="{% url 'users:manage' %}"><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg>Back to users</a>
+</header>
+
+<div class="stats stats--wide">
+  <div class="stat"><span class="stat__glyph stat__glyph--cobalt"><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg></span><div><b data-count="{{ s.total }}">{{ s.total }}</b><span>Members</span></div></div>
+  <div class="stat"><span class="stat__glyph stat__glyph--cobalt"><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg></span><div><b>{{ s.passengers }}</b><span>Passengers</span></div></div>
+  <div class="stat"><span class="stat__glyph stat__glyph--saffron"><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg></span><div><b>{{ s.drivers }}</b><span>Drivers</span></div></div>
+  <div class="stat"><span class="stat__glyph stat__glyph--trust">{% include "partials/_seal.html" with fired=True %}</span><div><b>{{ s.verified_pct }}%</b><span>Identities verified</span></div></div>
+  <div class="stat"><span class="stat__glyph stat__glyph--pink"><svg class="icon" aria-hidden="true"><use href="#i-ban"/></svg></span><div><b>{{ s.suspended }}</b><span>Suspended</span></div></div>
+  <div class="stat"><span class="stat__glyph stat__glyph--cobalt"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></span><div><b>{{ s.this_month }}</b><span>Sign-ups this month</span></div></div>
+</div>
+
+<section class="sheet chart" aria-labelledby="months-title">
+  <h2 id="months-title" class="sheet__title">Sign-ups per month</h2>
+  <div class="legend">
+    <span><i class="c-passenger"></i>Passengers</span><span><i class="c-driver"></i>Drivers</span><span><i class="c-admin"></i>Administrators</span>
+  </div>
+  <div class="chart__bars" role="img" aria-label="Sign-ups per month over the last 12 months">
+    {% for m in s.months %}
+      <div class="chart__col" title="{{ m.label }}: {{ m.passengers }} passengers, {{ m.drivers }} drivers, {{ m.administrators }} administrators">
+        <span class="chart__n">{{ m.total }}</span>
+        <div class="chart__stack" style="height: {{ m.pct }}%">
+          {% for part, css in m.parts %}{% if part %}<i class="{{ css }}" style="height: {{ part|floatformat:'0' }}%"></i>{% endif %}{% endfor %}
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+  <div class="chart__labels" aria-hidden="true">{% for m in s.months %}<span>{{ m.label }}</span>{% endfor %}</div>
+</section>
+
+<div class="split">
+  <section class="sheet meter" aria-labelledby="status-title">
+    <h2 id="status-title" class="sheet__title">Accounts</h2>
+    {% with t=s.total|default:1 %}
+    <div class="meter__row"><span>Active</span><span class="meter__track"><i style="width: {% widthratio s.active t 100 %}%"></i></span><b>{{ s.active }}</b></div>
+    <div class="meter__row"><span>Suspended</span><span class="meter__track"><i style="width: {% widthratio s.suspended t 100 %}%; background: var(--red-500)"></i></span><b>{{ s.suspended }}</b></div>
+    <div class="meter__row"><span>Verified</span><span class="meter__track"><i style="width: {% widthratio s.verified t 100 %}%; background: var(--turquoise-400)"></i></span><b>{{ s.verified }}</b></div>
+    <div class="meter__row"><span>Waiting for check</span><span class="meter__track"><i style="width: {% widthratio s.pending t 100 %}%; background: var(--saffron-400)"></i></span><b>{{ s.pending }}</b></div>
+    <div class="meter__row"><span>Administrators</span><span class="meter__track"><i style="width: {% widthratio s.administrators t 100 %}%"></i></span><b>{{ s.administrators }}</b></div>
+    {% endwith %}
+  </section>
+  <section class="sheet meter" aria-labelledby="city-title">
+    <h2 id="city-title" class="sheet__title">Top cities</h2>
+    {% for city, n in s.by_city %}
+      <div class="meter__row"><span>{{ city }}</span><span class="meter__track"><i style="width: {% widthratio n s.total 100 %}%"></i></span><b>{{ n }}</b></div>
+    {% empty %}
+      <p class="muted">No city filled in yet.</p>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}
