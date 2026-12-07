@@ -1,0 +1,10 @@
+{% autoescape off %}Hello {{ user.first_name }},
+
+Welcome to CoRide! Please confirm that {{ user.email }} is your e-mail address:
+
+{{ link }}
+
+The link is valid for 3 days. If you did not create a CoRide account, ignore this e-mail.
+
+The CoRide team
+{% endautoescape %}

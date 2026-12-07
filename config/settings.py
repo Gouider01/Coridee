@@ -77,6 +77,12 @@ DATABASES = {
 AUTH_USER_MODEL = "users.User"
 LOGIN_URL = "users:login"
 LOGIN_REDIRECT_URL = "users:profile"
+
+# E-mails (Module 1, Sprint 2: password reset 1.5, e-mail confirmation 1.4).
+# Development: e-mails are printed in the terminal that runs the server. No SMTP.
+EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+DEFAULT_FROM_EMAIL = "CoRide <no-reply@coride.tn>"
+PASSWORD_RESET_TIMEOUT = 3600          # reset links are valid 1 hour
 LOGOUT_REDIRECT_URL = "home"
 
 AUTH_PASSWORD_VALIDATORS = [
@@ -110,3 +116,9 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 CORIDE = {
     "MIN_AGE": 18,  # Module 1: users must be adults
 }
+
+# --- Module 5 - Communication ---------------------------------------------
+# Words refused in messages/reviews (comma separated), e.g. "word1,word2".
+COMMUNICATION_BLOCKED_TERMS = os.environ.get("CORIDE_BLOCKED_TERMS", "")
+# WebRTC servers for voice calls. Add a TURN server in production.
+COMMUNICATION_ICE_SERVERS = [{"urls": "stun:stun.l.google.com:19302"}]

@@ -1,0 +1,58 @@
+/* Module 1 - Users · Sprint 2: filters, pagination, exports, statistics (Cobalt Night tokens) */
+
+/* ---- filter bar (story 1.11) ---------------------------------------------- */
+.filters { padding: var(--s-4); border-bottom: 1px solid var(--line); display: grid; gap: var(--s-3); }
+.filters__row { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: flex-end; }
+.filters__row .search { max-width: none; }
+.filters .field { display: grid; gap: 4px; min-width: 150px; flex: 1 1 150px; }
+.filters .field > span { font-size: var(--t-xs); font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; }
+.filters .field select, .filters .field input { height: 42px; }
+.filters__dates { display: flex; gap: var(--s-2); flex: 2 1 300px; }
+.filters__dates .field { min-width: 130px; }
+.filters__actions { display: flex; gap: var(--s-2); align-items: center; }
+
+.chips { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; font-size: var(--t-sm); }
+.filter-chip { display: inline-flex; gap: 6px; align-items: center; padding: 4px 12px; border-radius: 999px;
+  background: var(--cobalt-50); color: var(--cobalt-800); border: 1px solid var(--cobalt-200); }
+.filter-chip b { font-weight: 600; }
+.chips a { font-weight: 600; }
+
+/* ---- result bar: count + exports (story 6.1) -------------------------------- */
+.resultbar { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: center; justify-content: space-between;
+  padding: var(--s-3) var(--s-4); border-bottom: 1px solid var(--line); }
+.exports { display: flex; gap: var(--s-2); flex-wrap: wrap; }
+
+/* ---- pagination -------------------------------------------------------------- */
+.pager { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; justify-content: space-between; padding: var(--s-4); border-top: 1px solid var(--line); }
+.pager__pages { display: flex; gap: 4px; flex-wrap: wrap; list-style: none; margin: 0; padding: 0; }
+.pager__pages a, .pager__pages span { display: inline-grid; place-items: center; min-width: 38px; height: 38px; padding: 0 10px;
+  border-radius: 999px; font-size: var(--t-sm); font-weight: 600; text-decoration: none; }
+.pager__pages a { color: var(--cobalt-700); border: 1px solid var(--n-200); background: var(--sheet); }
+.pager__pages a:hover { border-color: var(--cobalt-500); background: var(--cobalt-50); }
+.pager__pages [aria-current="page"] { background: var(--cobalt-700); color: #fff; }
+.pager__pages .pager__gap { color: var(--text-3); }
+
+/* ---- statistics page (story 1.7) --------------------------------------------- */
+.stats--wide { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.chart { padding: var(--s-5); }
+.chart__bars { display: grid; grid-template-columns: repeat(12, 1fr); gap: var(--s-2); align-items: end; height: 240px;
+  border-bottom: 1px solid var(--n-200); }
+.chart__col { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; gap: 4px; text-align: center; }
+.chart__stack { display: flex; flex-direction: column-reverse; border-radius: 6px 6px 0 0; overflow: hidden; min-height: 2px; }
+.chart__stack i { display: block; }
+.chart__n { font-size: var(--t-xs); font-weight: 600; color: var(--text-2); }
+.chart__labels { display: grid; grid-template-columns: repeat(12, 1fr); gap: var(--s-2); margin-top: var(--s-2);
+  font-size: var(--t-xs); color: var(--text-3); text-align: center; }
+.c-passenger { background: var(--cobalt-500); }
+.c-driver { background: var(--saffron-400); }
+.c-admin { background: var(--turquoise-400); }
+.legend { display: flex; gap: var(--s-4); flex-wrap: wrap; font-size: var(--t-sm); color: var(--text-2); margin-bottom: var(--s-4); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.split { display: grid; gap: var(--s-5); grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); margin-top: var(--s-5); }
+.meter { display: grid; gap: var(--s-3); padding: var(--s-5); }
+.meter__row { display: grid; grid-template-columns: 120px 1fr 48px; gap: var(--s-3); align-items: center; font-size: var(--t-sm); }
+.meter__track { height: 10px; border-radius: 999px; background: var(--n-100); overflow: hidden; }
+.meter__track i { display: block; height: 100%; border-radius: 999px; background: var(--cobalt-500); }
+.meter__row b { text-align: right; }
+.filters .filters__sort { flex: 0 0 220px; min-width: 200px; }

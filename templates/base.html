@@ -20,6 +20,7 @@
     {% block main %}
       <div class="page{% block page_class %}{% endblock %}">
         {% include "partials/_messages.html" %}
+        {% include "users/_email_banner.html" %}
         {% block content %}{% endblock %}
       </div>
     {% endblock %}
@@ -28,5 +29,6 @@
   {% block footer %}{% include "partials/_footer.html" %}{% endblock %}
   <script src="{% static 'js/coride.js' %}" defer></script>
   {% block extra_js %}{% endblock %}
+  {% if user.is_authenticated and request.resolver_match.app_name != "communication" %}{% include "communication/_chat_bubble.html" %}{% endif %}
 </body>
 </html>

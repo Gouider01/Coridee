@@ -16,7 +16,7 @@ Other modules must point to users with `settings.AUTH_USER_MODEL`.
 """
 import os
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from django.conf import settings
@@ -238,6 +238,15 @@ class User(AbstractUser):
         related_name="verified_users", verbose_name="verified by",
     )
 
+    # Story 1.4 · e-mail confirmation. Accounts made by the system (administrators, demo data)
+    # start confirmed; the public sign-up sets it to False and sends a link.
+    email_confirmed = models.BooleanField("e-mail confirmed", default=True)
+    email_confirmed_at = models.DateTimeField("e-mail confirmed on", null=True, blank=True)
+
+    # Story 1.6 · lock after MAX_FAILED_LOGINS wrong passwords in a row
+    failed_login_count = models.PositiveSmallIntegerField("failed logins in a row", default=0)
+    locked_until = models.DateTimeField("locked until", null=True, blank=True)
+
     deleted_at = models.DateTimeField("deleted on", null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -293,6 +302,37 @@ class User(AbstractUser):
     @property
     def is_suspended(self):
         return self.account_status == self.AccountStatus.SUSPENDED
+
+    # ---- Story 1.4 · e-mail confirmation ----------------------------------------
+    def mark_email_unconfirmed(self):
+        self.email_confirmed, self.email_confirmed_at = False, None
+        self.save(update_fields=["email_confirmed", "email_confirmed_at", "updated_at"])
+
+    def confirm_email(self):
+        self.email_confirmed, self.email_confirmed_at = True, timezone.now()
+        self.save(update_fields=["email_confirmed", "email_confirmed_at", "updated_at"])
+
+    # ---- Story 1.6 · login lock ------------------------------------------------
+    MAX_FAILED_LOGINS = 5
+    LOCK_MINUTES = 15
+
+    def is_locked(self):
+        return bool(self.locked_until and self.locked_until > timezone.now())
+
+    def register_failed_login(self):
+        """Count a wrong password; the 5th in a row locks the account for 15 minutes."""
+        if self.locked_until and not self.is_locked():
+            self.failed_login_count = 0                       # an old lock has expired: start again
+        self.failed_login_count += 1
+        self.locked_until = None
+        if self.failed_login_count >= self.MAX_FAILED_LOGINS:
+            self.locked_until = timezone.now() + timedelta(minutes=self.LOCK_MINUTES)
+        self.save(update_fields=["failed_login_count", "locked_until", "updated_at"])
+
+    def reset_login_failures(self):
+        if self.failed_login_count or self.locked_until:
+            self.failed_login_count, self.locked_until = 0, None
+            self.save(update_fields=["failed_login_count", "locked_until", "updated_at"])
 
     @property
     def is_deleted(self):

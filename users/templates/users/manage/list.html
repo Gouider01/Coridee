@@ -1,5 +1,7 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Users{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'users/users.css' %}">{% endblock %}
 
 {% block content %}
 <header class="page-head">
@@ -7,7 +9,10 @@
     <h1 class="page-head__title">Users</h1>
     <p class="page-head__lede">Check identities, suspend fake accounts and manage administrators.</p>
   </div>
+  <div class="page-head__actions" style="display:flex;gap:var(--s-2);flex-wrap:wrap">
+  <a class="btn btn--secondary" href="{% url 'users:manage_stats' %}"><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg>Statistics</a>
   <a class="btn btn--secondary" href="{% url 'users:manage_new_admin' %}"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>New administrator</a>
+  </div>
 </header>
 
 <div class="stats">
@@ -18,14 +23,45 @@
 </div>
 
 <section class="sheet sheet--flush">
-  <form class="toolbar" method="get" role="search">
-    <label class="search">
-      <span class="visually-hidden">Search users</span>
-      <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
-      <input type="search" name="q" value="{{ q }}" placeholder="Search by name, e-mail or phone">
-    </label>
-    <span class="count">{% if q %}{{ people|length }} of {{ total }} users match “{{ q }}”{% else %}{{ total }} user{{ total|pluralize }}{% endif %}</span>
+  <form class="filters" method="get" role="search" aria-label="Filter users">
+    <div class="filters__row">
+      <label class="search">
+        <span class="visually-hidden">Search users</span>
+        <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+        <input type="search" name="q" value="{{ form.q.value|default:'' }}" placeholder="Search by name, e-mail, phone or city (several words)">
+      </label>
+      <label class="field filters__sort"><span>Sort</span>{{ form.sort }}</label>
+    </div>
+    <div class="filters__row">
+      <label class="field"><span>Type</span>{{ form.type }}</label>
+      <label class="field"><span>Status</span>{{ form.status }}</label>
+      <label class="field"><span>Identity</span>{{ form.identity }}</label>
+      {% if email_filter %}<label class="field"><span>E-mail</span>{{ form.email }}</label>{% endif %}
+      <label class="field"><span>City</span><input type="text" name="city" value="{{ form.city.value|default:'' }}" placeholder="Any city"></label>
+      <div class="filters__dates">
+        <label class="field"><span>Signed up from</span>{{ form.joined_from }}</label>
+        <label class="field"><span>to</span>{{ form.joined_to }}</label>
+      </div>
+      <div class="filters__actions">
+        <button class="btn btn--primary btn--sm" type="submit"><svg class="icon icon--sm" aria-hidden="true"><use href="#i-search"/></svg>Apply</button>
+      </div>
+    </div>
+    {% if chips %}
+      <div class="chips" aria-label="Active filters">
+        {% for label, value in chips %}<span class="filter-chip">{{ label }}: <b>{{ value }}</b></span>{% endfor %}
+        <a href="{% url 'users:manage' %}">Clear all</a>
+      </div>
+    {% endif %}
   </form>
+
+  <div class="resultbar">
+    <span class="count">{% if page.paginator.count %}Showing {{ page.start_index }}–{{ page.end_index }} of {{ page.paginator.count }} user{{ page.paginator.count|pluralize }}{% if chips %} (of {{ total }}){% endif %}{% else %}0 users{% endif %}</span>
+    <div class="exports" aria-label="Export this list">
+      <a class="btn btn--ghost btn--sm" href="{% url 'users:manage_export' 'csv' %}{% if querystring %}?{{ querystring }}{% endif %}" download>CSV</a>
+      <a class="btn btn--ghost btn--sm" href="{% url 'users:manage_export' 'xlsx' %}{% if querystring %}?{{ querystring }}{% endif %}" download>Excel</a>
+      <a class="btn btn--secondary btn--sm" href="{% url 'users:manage_export' 'pdf' %}{% if querystring %}?{{ querystring }}{% endif %}" download>PDF report</a>
+    </div>
+  </div>
 
   {% if people %}
     <div class="table-wrap">
@@ -47,7 +83,7 @@
               <td>
                 <div class="table__person">
                   {% include "partials/_avatar.html" with person=person size="md" %}
-                  <div><a href="{% url 'users:manage_detail' person.pk %}">{{ person.get_full_name }}</a><span>{{ person.email }}</span></div>
+                  <div><a href="{% url 'users:manage_detail' person.pk %}">{{ person.get_full_name }}</a><span>{{ person.email }}{% if not person.email_confirmed %} · <em>not confirmed</em>{% endif %}</span></div>
                 </div>
               </td>
               <td class="nowrap hide-sm">{{ person.formatted_phone|default:"—" }}</td>
@@ -69,11 +105,12 @@
         </tbody>
       </table>
     </div>
+    {% include "users/manage/_pagination.html" %}
   {% else %}
     <div class="empty">
       <svg class="icon" aria-hidden="true" style="width:32px;height:32px"><use href="#i-users"/></svg>
-      <strong>No user matches “{{ q }}”</strong>
-      <p>Try another name, e-mail or phone number.</p>
+      <strong>No user matches these filters</strong>
+      <p>Remove a filter or try another word.</p>
       <a class="btn btn--secondary" href="{% url 'users:manage' %}">Show all users</a>
     </div>
   {% endif %}

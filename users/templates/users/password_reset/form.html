@@ -1,0 +1,15 @@
+{% extends "users/password_reset/base.html" %}
+{% block title %}Forgot your password{% endblock %}
+{% block panel %}
+<h1 class="auth__title">Forgot your password?</h1>
+<p class="auth__lede">Enter the e-mail address of your account. We will send you a link to choose a new password.</p>
+<form class="form mt-6" method="post" novalidate>
+  {% csrf_token %}
+  {% include "partials/_form_errors.html" %}
+  <div class="stack stack--sm">{% include "partials/_field.html" with field=form.email %}</div>
+  <div class="stack stack--sm">
+    <button type="submit" class="btn btn--primary btn--block">Send me a link</button>
+    <p class="auth__switch"><a href="{% url 'users:login' %}">Back to log in</a></p>
+  </div>
+</form>
+{% endblock %}

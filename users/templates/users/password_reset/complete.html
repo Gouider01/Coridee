@@ -1,0 +1,7 @@
+{% extends "users/password_reset/base.html" %}
+{% block title %}Password changed{% endblock %}
+{% block panel %}
+<h1 class="auth__title">Your password is changed</h1>
+<p class="auth__lede">You can log in with your new password.</p>
+<a class="btn btn--primary btn--block mt-6" href="{% url 'users:login' %}">Log in</a>
+{% endblock %}

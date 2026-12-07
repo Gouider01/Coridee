@@ -1,0 +1,7 @@
+{% extends "users/password_reset/base.html" %}
+{% block title %}Check your e-mail{% endblock %}
+{% block panel %}
+<h1 class="auth__title">Check your e-mail</h1>
+<p class="auth__lede">If an account uses this address, a link to reset the password is on its way. It is valid for 1 hour.</p>
+<p class="auth__switch mt-6"><a href="{% url 'users:login' %}">Back to log in</a></p>
+{% endblock %}

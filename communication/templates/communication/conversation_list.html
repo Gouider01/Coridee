@@ -1,0 +1,61 @@
+{% extends "communication/base.html" %}
+
+{% block title %}My chats{% endblock %}
+
+{% block content %}
+<div class="page-heading">
+    <div>
+        <p class="eyebrow">PRIVATE MESSAGES</p>
+        <h1>Your chats</h1>
+    </div>
+    <div class="list-tools">
+        <form class="room-search" method="get" role="search">
+            <label class="sr" for="room-search-input">Search chats</label>
+            <input id="room-search-input" type="search" name="q" value="{{ search_query }}"
+                   maxlength="120" placeholder="Search chats or people">
+            {% if search_query %}<a class="text-button" href="{% url 'communication:conversation_list' %}">Clear</a>{% endif %}
+        </form>
+        <a class="button" href="{% url 'communication:create_conversation' %}">New chat</a>
+    </div>
+</div>
+{% if conversations %}
+    <div class="card-list">
+        {% for conversation in conversations %}
+            <a class="conversation-card{% if conversation.unread_count %} has-unread{% endif %}" href="{% url 'communication:conversation_detail' conversation.id %}">
+                <span class="avatar" aria-hidden="true">
+                    {% with first_other=conversation.other_participants.0 %}
+                        {% if conversation.chat_type == "GROUP" %}&#9679;&#9679;{% else %}{{ first_other.display_label|default:"+"|first|upper }}{% endif %}
+                    {% endwith %}
+                </span>
+                <div class="conversation-copy">
+                    <h2>
+                        {% if conversation.title %}{{ conversation.title }}{% else %}{% for other in conversation.other_participants %}{{ other.display_label }}{% if not forloop.last %}, {% endif %}{% empty %}New conversation{% endfor %}{% endif %}
+                    </h2>
+                    <p class="conversation-preview">{% if conversation.last_preview %}{{ conversation.last_preview|truncatechars:80 }}{% else %}No messages yet{% endif %}</p>
+                    <p class="conversation-sub">
+                        {% if conversation.chat_type == "GROUP" %}{{ conversation.other_participants|length|add:1 }} members{% else %}Private{% endif %}{% if conversation.trip_reference %} · Trip {{ conversation.trip_reference }}{% endif %}
+                    </p>
+                </div>
+                <div class="conversation-side">
+                    <span class="conversation-time">{{ conversation.last_label }}</span>
+                    <span class="status {% if conversation.is_open %}status-open{% else %}status-closed{% endif %}">{% if conversation.is_open %}Open{% else %}Closed{% endif %}</span>
+                    {% if conversation.unread_count %}<span class="unread">{{ conversation.unread_count }} new</span>{% endif %}
+                </div>
+            </a>
+        {% endfor %}
+    </div>
+{% else %}
+    <section class="empty-state">
+        <span class="empty-icon" aria-hidden="true">✦</span>
+        {% if search_query %}
+            <h2>No chats found</h2>
+            <p>No chats match "{{ search_query }}". Try another name or chat title.</p>
+            <a class="button" href="{% url 'communication:conversation_list' %}">Clear search</a>
+        {% else %}
+            <h2>No conversations yet</h2>
+            <p>Chats open automatically when a reservation is accepted. You can also start one yourself or share an invite link.</p>
+            <a class="button" href="{% url 'communication:create_conversation' %}">Start a conversation</a>
+        {% endif %}
+    </section>
+{% endif %}
+{% endblock %}
