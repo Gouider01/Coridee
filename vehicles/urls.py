@@ -19,6 +19,7 @@ urlpatterns = [
 
     # Administrator (Back Office)
     path("manage/", views.manage_list, name="manage"),
+    path("manage/export/<str:fmt>/", views.manage_export, name="manage_export"),
     path("manage/<int:pk>/", views.manage_detail, name="manage_detail"),
     path("manage/<int:pk>/accept/", views.manage_accept, name="manage_accept"),
     path("manage/<int:pk>/refuse/", views.manage_refuse, name="manage_refuse"),
