@@ -25,6 +25,50 @@
   </div>
 </header>
 
+{% if expiry_warnings %}
+  <div class="banner" role="alert" style="margin-bottom: var(--s-5); background: {% if worst_urgency == 'expired' or worst_urgency == 'urgent' %}var(--red-50){% else %}var(--saffron-50){% endif %}; border: 1.5px solid {% if worst_urgency == 'expired' or worst_urgency == 'urgent' %}var(--red-200){% else %}var(--saffron-300){% endif %}; border-radius: var(--r-md); padding: var(--s-4);">
+    <strong style="color: {% if worst_urgency == 'expired' or worst_urgency == 'urgent' %}var(--red-700){% else %}var(--saffron-800){% endif %}; display: block; margin-bottom: var(--s-2);">
+      {% if worst_urgency == 'expired' %}
+        Action required: one or more vehicle documents have expired
+      {% elif worst_urgency == 'urgent' %}
+        Urgent reminder: document(s) expiring within 7 days
+      {% else %}
+        Document expiry reminder: renew within 30 days
+      {% endif %}
+    </strong>
+    <ul style="margin: 0; padding-inline-start: var(--s-4); display: grid; gap: 6px; font-size: var(--t-sm); color: var(--text);">
+      {% for item in expiry_warnings %}
+        <li>
+          <strong>{{ item.vehicle.brand }} {{ item.vehicle.model }}</strong> ({{ item.vehicle.plate_number }}) —
+          {{ item.doc.get_document_type_display }}:
+          {% if item.urgency == 'expired' %}
+            <strong style="color:var(--red-700);">expired on {{ item.doc.expiry_date|date:"j M Y" }}</strong>
+          {% elif item.doc.days_until_expiry == 0 %}
+            <strong style="color:var(--red-700);">expires today</strong>
+          {% elif item.urgency == 'urgent' %}
+            <strong style="color:var(--red-700);">expires in {{ item.doc.days_until_expiry }} day{{ item.doc.days_until_expiry|pluralize }}</strong>
+          {% else %}
+            <strong style="color:var(--saffron-800);">expires in {{ item.doc.days_until_expiry }} day{{ item.doc.days_until_expiry|pluralize }}</strong>
+          {% endif %}
+          · <a href="{% url 'vehicles:edit' item.vehicle.pk %}">Renew document</a>
+        </li>
+      {% endfor %}
+    </ul>
+  </div>
+{% endif %}
+
+{% if incomplete_vehicles %}
+  <div class="banner" style="margin-bottom: var(--s-5); background: var(--cobalt-50); border: 1.5px solid var(--cobalt-200); border-radius: var(--r-md); padding: var(--s-4);">
+    <strong style="color: var(--cobalt-900); display: block; margin-bottom: var(--s-1);">Incomplete vehicle documentation</strong>
+    <p style="margin: 0; font-size: var(--t-sm); color: var(--text-2);">
+      {% for v in incomplete_vehicles %}
+        <strong>{{ v.brand }} {{ v.model }}</strong> ({{ v.plate_number }}) has {{ v.documents.count }}/3 documents —
+        <a href="{% url 'vehicles:edit' v.pk %}">upload missing documents</a>{% if not forloop.last %}; {% endif %}
+      {% endfor %}
+    </p>
+  </div>
+{% endif %}
+
 <div class="stats">
   <div class="stat">
     <span class="stat__glyph stat__glyph--cobalt">
@@ -47,6 +91,7 @@
             <th scope="col">License plate</th>
             <th scope="col" class="hide-sm">Seats</th>
             <th scope="col" class="hide-sm">Year</th>
+            <th scope="col">Documents</th>
             <th scope="col">Status</th>
             <th scope="col" class="table__end"><span class="visually-hidden">Actions</span></th>
           </tr>
@@ -69,6 +114,18 @@
               </td>
               <td class="hide-sm">{{ v.seats }} seat{{ v.seats|pluralize }}</td>
               <td class="nowrap hide-sm">{{ v.year }}</td>
+              <td class="nowrap">
+                <span style="font-size:var(--t-xs);font-weight:600;">{{ v.documents.count }} / 3</span>
+                {% if v.worst_expiry_urgency == 'expired' %}
+                  <span class="badge badge--suspended">Expired</span>
+                {% elif v.worst_expiry_urgency == 'urgent' %}
+                  <span class="badge badge--suspended">Urgent ≤ 7d</span>
+                {% elif v.worst_expiry_urgency == 'soon' %}
+                  <span class="badge badge--pending">Expiring ≤ 30d</span>
+                {% elif not v.has_all_documents %}
+                  <span class="badge badge--neutral">Missing docs</span>
+                {% endif %}
+              </td>
               <td>
                 {% if v.status == 'ACCEPTED' %}
                   <span class="badge badge--active">Accepted</span>

@@ -33,6 +33,44 @@
   </div>
 {% endif %}
 
+{% if expiry_alerts or not has_all_documents %}
+  <div class="banner" role="alert" style="margin-bottom: var(--s-5); background: {% if vehicle.worst_expiry_urgency == 'expired' or vehicle.worst_expiry_urgency == 'urgent' %}var(--red-50){% else %}var(--saffron-50){% endif %}; border: 1.5px solid {% if vehicle.worst_expiry_urgency == 'expired' or vehicle.worst_expiry_urgency == 'urgent' %}var(--red-200){% else %}var(--saffron-300){% endif %}; border-radius: var(--r-md); padding: var(--s-4);">
+    <strong style="color: {% if vehicle.worst_expiry_urgency == 'expired' or vehicle.worst_expiry_urgency == 'urgent' %}var(--red-700){% else %}var(--saffron-800){% endif %}; display: block; margin-bottom: var(--s-1);">
+      {% if vehicle.worst_expiry_urgency == 'expired' %}
+        Document renewal required
+      {% elif vehicle.worst_expiry_urgency == 'urgent' %}
+        Urgent document expiry alert (≤ 7 days)
+      {% elif vehicle.worst_expiry_urgency == 'soon' %}
+        Upcoming document expiry (≤ 30 days)
+      {% else %}
+        Incomplete documentation
+      {% endif %}
+    </strong>
+    <ul style="margin: 0; padding-inline-start: var(--s-4); font-size: var(--t-sm); color: var(--text);">
+      {% if not has_all_documents %}
+        <li>Only {{ documents|length }} of 3 mandatory documents are uploaded.</li>
+      {% endif %}
+      {% for urgency, doc in expiry_alerts %}
+        <li>
+          <strong>{{ doc.get_document_type_display }}</strong>:
+          {% if urgency == 'expired' %}
+            expired on {{ doc.expiry_date|date:"j M Y" }}
+          {% elif doc.days_until_expiry == 0 %}
+            expires today
+          {% else %}
+            expires in {{ doc.days_until_expiry }} day{{ doc.days_until_expiry|pluralize }} ({{ doc.expiry_date|date:"j M Y" }})
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+    <div style="margin-top: var(--s-3);">
+      <a class="btn btn--secondary btn--sm" href="{% url 'vehicles:edit' vehicle.pk %}">
+        Update documents
+      </a>
+    </div>
+  </div>
+{% endif %}
+
 <div class="sheet" style="margin-bottom: var(--s-6);">
   <div class="sheet__head">
     <h2 class="sheet__title">Status & overview</h2>
@@ -119,8 +157,10 @@
                   {{ doc.expiry_date|date:"j M Y" }}
                   {% if doc.is_expired %}
                     <span class="badge badge--suspended">Expired</span>
+                  {% elif doc.is_expiring_urgent %}
+                    <span class="badge badge--suspended">Urgent ({{ doc.days_until_expiry }}d left)</span>
                   {% elif doc.is_expiring_soon %}
-                    <span class="badge badge--pending">Expiring soon</span>
+                    <span class="badge badge--pending">Expiring ({{ doc.days_until_expiry }}d left)</span>
                   {% endif %}
                 {% else %}
                   <span class="muted">—</span>

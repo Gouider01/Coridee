@@ -217,6 +217,23 @@ class Vehicle(models.Model):
         return self.status == self.VehicleStatus.DOCUMENTS_EXPIRED
 
     @property
+    def expiry_alerts(self):
+        """Return documents with expiry issues ordered by urgency (expired -> <=7d -> <=30d)."""
+        alerts = []
+        for doc in self.documents.all():
+            urgency = doc.expiry_urgency
+            if urgency:
+                alerts.append((urgency, doc))
+        order = {"expired": 0, "urgent": 1, "soon": 2}
+        alerts.sort(key=lambda item: (order[item[0]], item[1].days_until_expiry or 0))
+        return alerts
+
+    @property
+    def worst_expiry_urgency(self):
+        alerts = self.expiry_alerts
+        return alerts[0][0] if alerts else None
+
+    @property
     def full_name(self):
         return f"{self.brand} {self.model}"
 
@@ -249,12 +266,20 @@ class Vehicle(models.Model):
             self.owner.promote_to_driver()
 
     def refuse(self, reason, admin=None):
-        """Refuse vehicle with a mandatory reason."""
+        """Refuse vehicle with a mandatory reason and cancel any upcoming trips."""
         self.status = self.VehicleStatus.REFUSED
         self.rejection_reason = reason
         self.verified_at = timezone.now()
         self.verified_by = admin
         self.save(update_fields=["status", "rejection_reason", "verified_at", "verified_by", "updated_at"])
+
+        from .services import cancel_upcoming_trips_for_vehicle
+
+        return cancel_upcoming_trips_for_vehicle(
+            self,
+            reason_key="refused",
+            reason_detail=reason,
+        )
 
 
 # --------------------------------------------------------------------------- #
@@ -312,6 +337,9 @@ class Document(models.Model):
 
     uploaded_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    alert_30_sent_at = models.DateTimeField("30-day alert sent at", null=True, blank=True)
+    alert_7_sent_at = models.DateTimeField("7-day alert sent at", null=True, blank=True)
+    expired_alert_sent_at = models.DateTimeField("expired alert sent at", null=True, blank=True)
 
     class Meta:
         verbose_name = "document"
@@ -341,6 +369,28 @@ class Document(models.Model):
     def is_expiring_soon(self):
         days = self.days_until_expiry
         return days is not None and 0 <= days <= 30
+
+    @property
+    def is_expiring_urgent(self):
+        days = self.days_until_expiry
+        return days is not None and 0 <= days <= 7
+
+    @property
+    def expiry_urgency(self):
+        """Return 'expired', 'urgent' (<=7d), 'soon' (<=30d), or None."""
+        if self.is_expired:
+            return "expired"
+        if self.is_expiring_urgent:
+            return "urgent"
+        if self.is_expiring_soon:
+            return "soon"
+        return None
+
+    def reset_expiry_alerts(self):
+        """Clear sent alert timestamps after a document renewal."""
+        self.alert_30_sent_at = None
+        self.alert_7_sent_at = None
+        self.expired_alert_sent_at = None
 
     @property
     def is_pdf(self):
