@@ -8,6 +8,8 @@ from datetime import date
 
 from django import forms
 from django.db import transaction
+from django.db.models import Max
+from django.utils import timezone
 
 from users.forms import StyledFormMixin
 from .models import (
@@ -260,109 +262,99 @@ class VehicleEditForm(StyledFormMixin, forms.ModelForm):
             raise forms.ValidationError("A vehicle with this license plate is already registered.")
         return norm
 
+    def clean_seats(self):
+        seats = self.cleaned_data.get("seats")
+        if seats and self.instance and self.instance.pk and hasattr(self.instance, "trips"):
+            max_trip_seats = (
+                self.instance.trips.filter(
+                    status__in=["OPEN", "FULL"],
+                    departure_datetime__gt=timezone.now(),
+                ).aggregate(m=Max("seats"))["m"]
+                or 0
+            )
+            if seats < max_trip_seats:
+                raise forms.ValidationError(
+                    f"Cannot reduce seats below {max_trip_seats} while an upcoming trip offers {max_trip_seats} seats."
+                )
+        return seats
+
     def clean_license_expiry_date(self):
         d = self.cleaned_data.get("license_expiry_date")
         if d:
             validate_future_date(d)
         return d
 
-    def clean_insurance_expiry_date(self):
-        d = self.cleaned_data.get("insurance_expiry_date")
+    def clean_registration_expiry_date(self):
+        d = self.cleaned_data.get("registration_expiry_date")
         if d:
             validate_future_date(d)
         return d
 
+    def clean_insurance_expiry_date(self):
+        d = self.cleaned_data.get("insurance_expiry_date")
+        validate_future_date(d)
+        return d
+
+    def _sync_document(self, vehicle, docs, doc_type, prefix):
+        """Create or update one vehicle document and return whether re-validation is needed."""
+        doc = docs.get(doc_type)
+        new_file = self.cleaned_data.get(f"{prefix}_file")
+        new_num = self.cleaned_data.get(f"{prefix}_number")
+        new_exp = self.cleaned_data.get(f"{prefix}_expiry_date")
+
+        if doc:
+            changed_revalidation = False
+            if new_file:
+                doc.file = new_file
+                doc.status = Document.DocumentStatus.PENDING
+                doc.reset_expiry_alerts()
+                changed_revalidation = True
+            if new_num is not None:
+                doc.number = new_num
+            if new_exp is not None and new_exp != doc.expiry_date:
+                doc.expiry_date = new_exp
+                doc.reset_expiry_alerts()
+                if doc.status == Document.DocumentStatus.EXPIRED and new_exp > date.today():
+                    doc.status = Document.DocumentStatus.PENDING
+                    changed_revalidation = True
+            doc.save()
+            return changed_revalidation
+
+        if new_file:
+            Document.objects.create(
+                vehicle=vehicle,
+                document_type=doc_type,
+                number=new_num or "",
+                expiry_date=new_exp,
+                file=new_file,
+            )
+            return True
+
+        return False
+
     @transaction.atomic
     def save(self, commit=True):
         vehicle = super().save(commit=False)
-        needs_revalidation = False
-
-        # If plate changed, requires revalidation
-        if "plate_number" in self.changed_data:
-            needs_revalidation = True
+        needs_revalidation = "plate_number" in self.changed_data
 
         if commit:
-            # Update documents if files or info changed
             docs = {d.document_type: d for d in vehicle.documents.all()}
-
-            # License
-            lic = docs.get(Document.DocumentType.LICENSE)
-            new_lic_file = self.cleaned_data.get("license_file")
-            new_lic_num = self.cleaned_data.get("license_number")
-            new_lic_exp = self.cleaned_data.get("license_expiry_date")
-            if lic:
-                if new_lic_file:
-                    lic.file = new_lic_file
-                    lic.status = Document.DocumentStatus.PENDING
+            for doc_type, prefix in (
+                (Document.DocumentType.LICENSE, "license"),
+                (Document.DocumentType.REGISTRATION, "registration"),
+                (Document.DocumentType.INSURANCE, "insurance"),
+            ):
+                if self._sync_document(vehicle, docs, doc_type, prefix):
                     needs_revalidation = True
-                if new_lic_num is not None:
-                    lic.number = new_lic_num
-                if new_lic_exp:
-                    lic.expiry_date = new_lic_exp
-                lic.save()
-            elif new_lic_file:
-                Document.objects.create(
-                    vehicle=vehicle,
-                    document_type=Document.DocumentType.LICENSE,
-                    number=new_lic_num or "",
-                    expiry_date=new_lic_exp,
-                    file=new_lic_file,
-                )
-                needs_revalidation = True
-
-            # Registration
-            reg = docs.get(Document.DocumentType.REGISTRATION)
-            new_reg_file = self.cleaned_data.get("registration_file")
-            new_reg_num = self.cleaned_data.get("registration_number")
-            new_reg_exp = self.cleaned_data.get("registration_expiry_date")
-            if reg:
-                if new_reg_file:
-                    reg.file = new_reg_file
-                    reg.status = Document.DocumentStatus.PENDING
-                    needs_revalidation = True
-                if new_reg_num is not None:
-                    reg.number = new_reg_num
-                if new_reg_exp:
-                    reg.expiry_date = new_reg_exp
-                reg.save()
-            elif new_reg_file:
-                Document.objects.create(
-                    vehicle=vehicle,
-                    document_type=Document.DocumentType.REGISTRATION,
-                    number=new_reg_num or "",
-                    expiry_date=new_reg_exp,
-                    file=new_reg_file,
-                )
-                needs_revalidation = True
-
-            # Insurance
-            ins = docs.get(Document.DocumentType.INSURANCE)
-            new_ins_file = self.cleaned_data.get("insurance_file")
-            new_ins_num = self.cleaned_data.get("insurance_number")
-            new_ins_exp = self.cleaned_data.get("insurance_expiry_date")
-            if ins:
-                if new_ins_file:
-                    ins.file = new_ins_file
-                    ins.status = Document.DocumentStatus.PENDING
-                    needs_revalidation = True
-                if new_ins_num is not None:
-                    ins.number = new_ins_num
-                if new_ins_exp:
-                    ins.expiry_date = new_ins_exp
-                ins.save()
-            elif new_ins_file:
-                Document.objects.create(
-                    vehicle=vehicle,
-                    document_type=Document.DocumentType.INSURANCE,
-                    number=new_ins_num or "",
-                    expiry_date=new_ins_exp,
-                    file=new_ins_file,
-                )
-                needs_revalidation = True
 
             if needs_revalidation:
                 vehicle.status = Vehicle.VehicleStatus.PENDING
                 vehicle.rejection_reason = ""
+            elif vehicle.status == Vehicle.VehicleStatus.DOCUMENTS_EXPIRED:
+                all_valid_dates = not any(d.is_expired for d in vehicle.documents.all())
+                if all_valid_dates:
+                    vehicle.status = Vehicle.VehicleStatus.PENDING
+                    vehicle.rejection_reason = ""
 
             vehicle.save()
 
@@ -387,18 +379,62 @@ class VehicleRefuseForm(StyledFormMixin, forms.Form):
 
 
 # --------------------------------------------------------------------------- #
-# Search and Filter Form
+# Sprint 2 · Story 2.4: Admin Search, Filter and Sort Form
 # --------------------------------------------------------------------------- #
-class VehicleSearchForm(forms.Form):
+class VehicleFilterForm(forms.Form):
+    """Read from request.GET. Invalid values are ignored by queries.filter_vehicles."""
+
+    EXPIRY_CHOICES = [
+        ("", "All documents"),
+        ("expiring", "Expiring ≤ 30 days"),
+        ("urgent", "Expiring ≤ 7 days"),
+        ("expired", "Expired document"),
+        ("incomplete", "Missing documents (< 3)"),
+    ]
+    SORT_CHOICES = [
+        ("newest", "Newest first"),
+        ("oldest", "Oldest first"),
+        ("plate", "Plate A → Z"),
+        ("brand", "Brand A → Z"),
+        ("year", "Year newest first"),
+    ]
+
     q = forms.CharField(
         required=False,
+        max_length=100,
         label="Search",
         widget=forms.TextInput(
-            attrs={"placeholder": "Search by plate, make, model or owner...", "autocomplete": "off"}
+            attrs={"placeholder": "Search by plate, brand, model, color or owner (several words)", "autocomplete": "off"}
         ),
     )
     status = forms.ChoiceField(
         required=False,
+        label="Status",
         choices=[("", "All statuses")] + list(Vehicle.VehicleStatus.choices),
-        widget=forms.Select(),
     )
+    brand = forms.CharField(
+        required=False,
+        max_length=50,
+        label="Brand",
+        widget=forms.TextInput(attrs={"placeholder": "Any brand"}),
+    )
+    seats = forms.IntegerField(
+        required=False,
+        min_value=1,
+        max_value=8,
+        label="Seats",
+        widget=forms.NumberInput(attrs={"min": 1, "max": 8, "placeholder": "Any"}),
+    )
+    expiry = forms.ChoiceField(
+        required=False,
+        label="Documents",
+        choices=EXPIRY_CHOICES,
+    )
+    sort = forms.ChoiceField(
+        required=False,
+        label="Sort",
+        choices=SORT_CHOICES,
+    )
+
+
+VehicleSearchForm = VehicleFilterForm
