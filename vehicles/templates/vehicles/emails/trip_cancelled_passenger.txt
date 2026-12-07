@@ -1,0 +1,13 @@
+{% autoescape off %}Hello {{ passenger.first_name|default:passenger.email }},
+
+Your upcoming CoRide trip has been cancelled automatically:
+  Route: {{ trip.departure_city }} → {{ trip.arrival_city }}
+  Departure: {{ trip.departure_datetime|date:"d/m/Y H:i" }}
+  Vehicle: {{ vehicle.brand }} {{ vehicle.model }} ({{ vehicle.plate_number }})
+
+Reason: {{ reason_text }}.
+
+Your booking has been cancelled and your chat has been closed with a notice. You can search for another trip on CoRide at any time.
+
+The CoRide team
+{% endautoescape %}
