@@ -19,6 +19,7 @@ ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,test
 
 # --- Applications ---------------------------------------------------------
 INSTALLED_APPS = [
+    "daphne",  # Sprint 2 · 5.4: runserver serves HTTP + WebSockets (must stay first)
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -31,6 +32,7 @@ INSTALLED_APPS = [
     "trips.apps.TripsConfig",                  # Module 3 - Gestion des trajets
     "reservations.apps.ReservationsConfig",    # Module 4 - Gestion des reservations
     "communication.apps.CommunicationConfig",  # Module 5 - Communication et avis
+    "channels",                                # Sprint 2 · 5.4 real-time chat
 ]
 
 MIDDLEWARE = [
@@ -44,6 +46,11 @@ MIDDLEWARE = [
 ]
 
 ROOT_URLCONF = "config.urls"
+
+# Sprint 2 · story 5.4 · real-time chat (Django Channels). In-memory layer: one
+# server process, nothing to install. Several processes would need Redis.
+ASGI_APPLICATION = "config.asgi.application"
+CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
 
 TEMPLATES = [
     {
