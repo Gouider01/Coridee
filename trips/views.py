@@ -8,7 +8,7 @@ Pages
   /trips/<id>/edit/        driver             · edit my trip
   /trips/<id>/cancel/      driver             · cancel my trip (open bookings are cancelled)
   /trips/<id>/complete/    driver             · confirm the trip took place (unlocks reviews)
-  /trips/manage/           admin              · all trips, search, delete
+  /trips/manage/           admin              · all trips: search, filters, sort, pages, delete
   /trips/manage/<id>/delete/
 """
 from django.contrib import messages
@@ -27,13 +27,14 @@ from users.views import admin_required
 from vehicles.models import Vehicle
 
 from .cities import TUNISIAN_CITIES, city_lookup
-from .forms import TripForm, TripManageFilterForm, TripSearchForm, stop_formset
+from .forms import TripForm, TripSearchForm, stop_formset
 from .maps import route_map, routing_url
 from .models import Trip, TripStatus
-from .queries import search_trips
+from .queries import filter_trips, search_trips
 from .services import TripError, cancel_trip, complete_trip, delete_trip
 
 TRIPS_PER_PAGE = 10
+ADMIN_TRIPS_PER_PAGE = 15
 SEARCH_FIELDS = ("from_city", "to_city", "date", "date_to", "seats", "min_price", "max_price")
 
 
@@ -66,15 +67,11 @@ def index(request):
 
     form = TripSearchForm(request.GET or None)
     searched = any(request.GET.get(k) for k in SEARCH_FIELDS)
-    page = Paginator(search_trips(request.user, form), TRIPS_PER_PAGE).get_page(request.GET.get("page"))
-    querystring = request.GET.copy()   # the filters, kept on every page link
-    querystring.pop("page", None)
+    page, paging = _page(request, search_trips(request.user, form), TRIPS_PER_PAGE)
     return render(request, "trips/index.html", {
-        "form": form, "trips": page.object_list, "page": page, "searched": searched,
+        "form": form, "trips": page.object_list, "searched": searched, **paging,
         "cities": TUNISIAN_CITIES, "is_driver": request.user.is_driver,
         "chips": active_filters(form) if form.is_bound and form.is_valid() else [],
-        "querystring": querystring.urlencode(),
-        "page_range": page.paginator.get_elided_page_range(page.number, on_each_side=2, on_ends=1),
     })
 
 
@@ -219,25 +216,26 @@ def complete(request, pk):
     return redirect("trips:detail", pk=pk)
 
 
+def _page(request, items, per_page):
+    """One page of `items` + what users/manage/_pagination.html needs (filters kept)."""
+    page = Paginator(items, per_page).get_page(request.GET.get("page"))
+    querystring = request.GET.copy()
+    querystring.pop("page", None)
+    return page, {
+        "page": page, "querystring": querystring.urlencode(),
+        "page_range": page.paginator.get_elided_page_range(page.number, on_each_side=2, on_ends=1),
+    }
+
+
 @admin_required
 def manage(request):
-    """All trips of the platform."""
-    everything = Trip.objects.select_related("driver", "vehicle")
-    form = TripManageFilterForm(request.GET or None)
-    q = status = ""
-    trips = everything
-    if form.is_valid():
-        q, status = form.cleaned_data["q"].strip(), form.cleaned_data["status"]
-    if status:
-        trips = trips.filter(status=status)
-    if q:
-        trips = trips.filter(
-            Q(departure_city__icontains=q) | Q(arrival_city__icontains=q)
-            | Q(driver__first_name__icontains=q) | Q(driver__last_name__icontains=q)
-            | Q(driver__email__icontains=q))
+    """All trips of the platform · story 6.1: search, filters, sort, pagination, exports."""
+    trips, form = filter_trips(request.GET)
+    page, paging = _page(request, trips, ADMIN_TRIPS_PER_PAGE)
+    everything = Trip.objects.all()
     return render(request, "trips/manage.html", {
-        "trips": trips.order_by("-departure_datetime"), "q": q, "status": status,
-        "statuses": TripStatus.choices, "total": everything.count(),
+        "trips": page.object_list, "form": form, "chips": active_filters(form), **paging,
+        "cities": TUNISIAN_CITIES, "total": everything.count(),
         "open_count": everything.filter(status=TripStatus.OPEN).count(),
         "full_count": everything.filter(status=TripStatus.FULL).count(),
         "cancelled_count": everything.filter(status=TripStatus.CANCELLED).count(),

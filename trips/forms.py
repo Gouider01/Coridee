@@ -301,9 +301,55 @@ class TripSearchForm(forms.Form):
 
 
 class TripManageFilterForm(forms.Form):
-    """Administrator list: search + status filter."""
+    """Administrator list (story 6.1): search, filters and sort, read from request.GET.
 
-    q = forms.CharField(required=False, max_length=100)
+    A value that does not validate is ignored by `queries.filter_trips` (the list is
+    still shown) and its error is displayed above the list.
+    """
+
+    SORTS = [
+        ("-departure", "Departure: latest first"),
+        ("departure", "Departure: soonest first"),
+        ("newest", "Newest published first"),
+        ("price", "Cheapest first"),
+        ("-price", "Most expensive first"),
+        ("booked", "Most seats booked"),
+    ]
+
+    q = forms.CharField(label="Search", required=False, max_length=100)
     status = forms.ChoiceField(
-        required=False, choices=[("", "All statuses")] + list(TripStatus.choices)
+        label="Status", required=False, choices=[("", "All statuses")] + list(TripStatus.choices)
     )
+    route = forms.CharField(label="City", required=False, max_length=60)
+    driver = forms.CharField(label="Driver", required=False, max_length=100)
+    date_from = forms.DateField(label="Departure from", required=False,
+                                widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+                                error_messages={"invalid": "Enter a valid start date."})
+    date_to = forms.DateField(label="Departure to", required=False,
+                              widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+                              error_messages={"invalid": "Enter a valid end date."})
+    min_price = forms.DecimalField(label="Min price", required=False, min_value=0, max_value=MAX_PRICE,
+                                   max_digits=6, decimal_places=2,
+                                   widget=forms.NumberInput(attrs={"min": 0, "max": MAX_PRICE, "step": "0.5",
+                                                                   "placeholder": "Min TND"}),
+                                   error_messages={"invalid": "Enter a valid min price.",
+                                                   "min_value": "The min price cannot be negative.",
+                                                   "max_value": f"The min price is at most {MAX_PRICE} TND."})
+    max_price = forms.DecimalField(label="Max price", required=False, min_value=0, max_value=MAX_PRICE,
+                                   max_digits=6, decimal_places=2,
+                                   widget=forms.NumberInput(attrs={"min": 0, "max": MAX_PRICE, "step": "0.5",
+                                                                   "placeholder": "Max TND"}),
+                                   error_messages={"invalid": "Enter a valid max price.",
+                                                   "min_value": "The max price cannot be negative.",
+                                                   "max_value": f"The max price is at most {MAX_PRICE} TND."})
+    sort = forms.ChoiceField(label="Sort", required=False, choices=SORTS)
+
+    def clean(self):
+        data = super().clean()
+        start, end = data.get("date_from"), data.get("date_to")
+        if start and end and end < start:
+            self.add_error("date_to", "The end date must be on or after the start date.")
+        low, high = data.get("min_price"), data.get("max_price")
+        if low is not None and high is not None and high < low:
+            self.add_error("max_price", "The max price must be at least the min price.")
+        return data
