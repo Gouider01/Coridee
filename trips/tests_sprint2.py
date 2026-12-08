@@ -1,14 +1,18 @@
 """Module 3 - Sprint 2 tests.  Run:  uv run manage.py test trips
 
 3.5  passenger search: date range, price range, sort, pagination
+3.6  route map: city positions, map data, map on the trip page and on the form
 """
 from datetime import timedelta
 from decimal import Decimal
 
+from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from .cities import CITY_COORDS, TUNISIAN_CITIES, city_lookup, city_point, known_city
 from .forms import TripSearchForm
+from .maps import OSRM_URL, distance_km, route_map
 from .models import Stop
 from .tests import Base, future, make_trip
 from .views import TRIPS_PER_PAGE
@@ -152,3 +156,112 @@ class SearchPaginationTests(Base):
         response = self.get(max_price="12")
         self.assertNotContains(response, 'class="pager"')
         self.assertContains(response, "3 trips match your search")
+
+
+class CityPositionTests(SimpleTestCase):
+    """Story 3.6 · every suggested city can be placed on the map."""
+
+    def test_every_suggested_city_has_a_position_in_tunisia(self):
+        self.assertEqual(TUNISIAN_CITIES, list(CITY_COORDS))
+        for city, (lat, lng) in CITY_COORDS.items():
+            with self.subTest(city=city):
+                self.assertTrue(30.2 <= lat <= 37.6 and 7.5 <= lng <= 11.6)
+
+    def test_lookup_ignores_case_accents_and_dashes(self):
+        self.assertEqual(known_city("kebili"), "Kébili")
+        self.assertEqual(known_city("  GABES "), "Gabès")
+        self.assertEqual(known_city("hammam-sousse"), "Hammam Sousse")
+        self.assertEqual(known_city("sidi  bou said"), "Sidi Bou Said")
+
+    def test_aliases(self):
+        self.assertEqual(known_city("El Kef"), "Le Kef")
+        self.assertEqual(known_city("Houmt Souk"), "Djerba")
+        self.assertEqual(known_city("M'saken"), "Msaken")
+
+    def test_unknown_city(self):
+        self.assertIsNone(city_point("Paris"))
+        self.assertIsNone(city_point(""))
+        self.assertEqual(city_point("Tunis"), CITY_COORDS["Tunis"])
+
+    def test_lookup_table_for_the_form(self):
+        table = city_lookup()
+        self.assertEqual(table["gabes"], {"name": "Gabès", "lat": 33.8815, "lng": 10.0982})
+        self.assertEqual(table["el kef"]["name"], "Le Kef")
+
+
+class RouteMapDataTests(SimpleTestCase):
+    """Story 3.6 · what the page receives to draw the map."""
+
+    def test_points_in_route_order_with_their_kind(self):
+        data = route_map(["Tunis", "Hammamet", "Sousse"])
+        self.assertTrue(data["show"])
+        self.assertEqual([(p["name"], p["kind"]) for p in data["points"]],
+                         [("Tunis", "start"), ("Hammamet", "stop"), ("Sousse", "end")])
+        self.assertEqual(data["missing"], [])
+
+    def test_city_typed_by_hand_is_left_off(self):
+        data = route_map(["Tunis", "Bir Bou Regba", "Sousse"])
+        self.assertEqual([p["name"] for p in data["points"]], ["Tunis", "Sousse"])
+        self.assertEqual(data["missing"], ["Bir Bou Regba"])
+        self.assertTrue(data["show"])
+
+    def test_no_map_with_less_than_two_cities(self):
+        data = route_map(["Tunis", "Nowhere Town"])
+        self.assertFalse(data["show"])
+        self.assertEqual(data["missing"], ["Nowhere Town"])
+
+    def test_straight_line_distance(self):
+        self.assertAlmostEqual(distance_km(CITY_COORDS["Tunis"], CITY_COORDS["Sousse"]), 117, delta=5)
+        self.assertEqual(distance_km(CITY_COORDS["Tunis"], CITY_COORDS["Tunis"]), 0)
+        via = route_map(["Tunis", "Hammamet", "Sousse"])["km"]
+        direct = route_map(["Tunis", "Sousse"])["km"]
+        self.assertGreater(via, direct)   # the stop makes the way longer
+
+    def test_routing_server_can_be_changed_or_turned_off(self):
+        self.assertEqual(route_map(["Tunis", "Sousse"])["routing"], OSRM_URL)
+        with override_settings(TRIPS_ROUTING_URL=""):
+            self.assertEqual(route_map(["Tunis", "Sousse"])["routing"], "")
+
+
+class RouteMapPageTests(Base):
+    """Story 3.6 · the map on the trip page and the live map on the form."""
+
+    def setUp(self):
+        super().setUp()
+        self.trip = make_trip(self.driver, self.vehicle, departure_city="Tunis", arrival_city="Sousse")
+        Stop.objects.create(trip=self.trip, city="Hammamet", order=1)
+
+    def test_trip_page_shows_the_map(self):
+        self.login(self.sami)
+        response = self.client.get(reverse("trips:detail", args=[self.trip.pk]))
+        self.assertContains(response, 'id="trip-map"')
+        self.assertContains(response, 'id="trip-map-data"')
+        self.assertContains(response, "leaflet@1.9.4/dist/leaflet.js")
+        self.assertContains(response, 'integrity="sha256-')
+        self.assertContains(response, "trips/map.js")
+        self.assertContains(response, "km as the crow flies")
+        self.assertEqual([p["name"] for p in response.context["route_map"]["points"]],
+                         ["Tunis", "Hammamet", "Sousse"])
+
+    def test_no_map_when_the_cities_are_unknown(self):
+        trip = make_trip(self.driver, self.vehicle, departure_city="Bir Bou Regba",
+                         arrival_city="Ain Zaghouan", departure_datetime=future(5))
+        self.login(self.sami)
+        response = self.client.get(reverse("trips:detail", args=[trip.pk]))
+        self.assertNotContains(response, 'id="trip-map"')
+        self.assertNotContains(response, "leaflet.js")
+        self.assertContains(response, "Not on the map: Bir Bou Regba, Ain Zaghouan")
+
+    def test_owner_and_admin_see_the_map_too(self):
+        for user in (self.driver, self.admin):
+            self.login(user)
+            self.assertContains(self.client.get(reverse("trips:detail", args=[self.trip.pk])), 'id="trip-map"')
+
+    def test_form_has_the_live_map(self):
+        self.login(self.driver)
+        for url in (reverse("trips:create"), reverse("trips:edit", args=[self.trip.pk])):
+            response = self.client.get(url)
+            self.assertContains(response, 'id="trip-map-preview"')
+            self.assertContains(response, 'id="trip-city-lookup"')
+            self.assertContains(response, "trips/map_preview.js")
+            self.assertContains(response, f'data-routing="{OSRM_URL}"')
