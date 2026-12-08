@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}{% if is_edit %}Edit trip{% else %}Publish a trip{% endif %}{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'trips/trips.css' %}">{% endblock %}
+{% block extra_css %}{% include "trips/_leaflet.html" with part="css" %}<link rel="stylesheet" href="{% static 'trips/trips.css' %}">{% endblock %}
+{% block extra_js %}{% include "trips/_leaflet.html" with part="js" %}<script src="{% static 'trips/map_preview.js' %}"></script>{% endblock %}
 {% block content %}
 <header class="page-head">
   <div>
@@ -34,6 +35,13 @@
           </div>
         {% endfor %}
       </div>
+      <div class="trip-preview mt-6" data-map-preview>
+        <p class="fieldset__hint" id="trip-map-hint">The map of your route appears here once two cities from the list are entered.</p>
+        <div class="trip-map trip-map--preview" id="trip-map-preview" data-routing="{{ routing_url }}"
+             role="region" aria-label="Map of the route you are entering" hidden></div>
+        <p class="small muted mt-2" id="trip-map-caption" aria-live="polite"></p>
+      </div>
+      {{ city_lookup|json_script:"trip-city-lookup" }}
     </fieldset>
 
     <fieldset class="fieldset">

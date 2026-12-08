@@ -26,9 +26,9 @@ from users.queries import active_filters
 from users.views import admin_required
 from vehicles.models import Vehicle
 
-from .cities import TUNISIAN_CITIES
+from .cities import TUNISIAN_CITIES, city_lookup
 from .forms import TripForm, TripManageFilterForm, TripSearchForm, stop_formset
-from .maps import route_map
+from .maps import route_map, routing_url
 from .models import Trip, TripStatus
 from .queries import search_trips
 from .services import TripError, cancel_trip, complete_trip, delete_trip
@@ -124,6 +124,11 @@ def _validate_together(form, stops):
     return form_ok and stops_ok
 
 
+def _map_preview():
+    """Story 3.6 · what the live route map of the trip form needs."""
+    return {"city_lookup": city_lookup(), "routing_url": routing_url()}
+
+
 @_driver_required
 def create(request):
     form = TripForm(request.POST or None, driver=request.user)
@@ -136,7 +141,8 @@ def create(request):
         messages.success(request, "Your trip is published. Passengers can now book it.")
         return redirect("trips:detail", pk=trip.pk)
     return render(request, "trips/form.html", {
-        "form": form, "stops": stops, "is_edit": False, "cities": TUNISIAN_CITIES})
+        "form": form, "stops": stops, "is_edit": False, "cities": TUNISIAN_CITIES,
+        **_map_preview()})
 
 
 @_driver_required
@@ -179,7 +185,8 @@ def edit(request, pk):
         form = TripForm(instance=trip, driver=request.user)
         stops = stop_formset(instance=trip)
     return render(request, "trips/form.html", {
-        "form": form, "stops": stops, "trip": trip, "is_edit": True, "cities": TUNISIAN_CITIES})
+        "form": form, "stops": stops, "trip": trip, "is_edit": True, "cities": TUNISIAN_CITIES,
+        **_map_preview()})
 
 
 @_driver_required

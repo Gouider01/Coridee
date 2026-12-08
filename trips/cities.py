@@ -96,3 +96,13 @@ def city_point(name):
     """(latitude, longitude) of a city, or None when it is not on our map."""
     known = known_city(name)
     return CITY_COORDS[known] if known else None
+
+
+def city_lookup():
+    """{key: {"name", "lat", "lng"}} for the live map of the trip form (static/trips/map_preview.js
+    builds the same keys as `_key`), aliases included."""
+    table = {}
+    for key, name in _LOOKUP.items():
+        lat, lng = CITY_COORDS[name]
+        table[key] = {"name": name, "lat": lat, "lng": lng}
+    return table

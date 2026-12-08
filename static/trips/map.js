@@ -44,7 +44,7 @@
 
   function setup(el) {
     if (el._coride) { return el._coride; }
-    var map = L.map(el, { scrollWheelZoom: false });
+    var map = L.map(el, { scrollWheelZoom: false, zoomSnap: 0.25 });   // finer zoom: long thin routes fill the box
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 18,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
@@ -98,6 +98,7 @@
       }).bindPopup("<strong>" + escape(p.name) + "</strong><br>" + KIND_LABEL[p.kind])
         .addTo(state.layer);
     });
+    state.map.invalidateSize();   // the box may have just been shown
     state.map.fitBounds(L.latLngBounds(latlngs), { paddingTopLeft: [40, 56], paddingBottomRight: [40, 32], maxZoom: 12 });
     setCaption(options.caption, "About " + straightKm(points) + " km as the crow flies.");
     askRoad(state, points, options, state.request);
