@@ -14,6 +14,7 @@ Pages
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, Q
 from django.http import Http404
@@ -31,6 +32,7 @@ from .models import Trip, TripStatus
 from .queries import search_trips
 from .services import TripError, cancel_trip, complete_trip, delete_trip
 
+TRIPS_PER_PAGE = 10
 SEARCH_FIELDS = ("from_city", "to_city", "date", "date_to", "seats", "min_price", "max_price")
 
 
@@ -63,11 +65,15 @@ def index(request):
 
     form = TripSearchForm(request.GET or None)
     searched = any(request.GET.get(k) for k in SEARCH_FIELDS)
-    trips = search_trips(request.user, form)
+    page = Paginator(search_trips(request.user, form), TRIPS_PER_PAGE).get_page(request.GET.get("page"))
+    querystring = request.GET.copy()   # the filters, kept on every page link
+    querystring.pop("page", None)
     return render(request, "trips/index.html", {
-        "form": form, "trips": trips, "searched": searched, "cities": TUNISIAN_CITIES,
-        "is_driver": request.user.is_driver,
+        "form": form, "trips": page.object_list, "page": page, "searched": searched,
+        "cities": TUNISIAN_CITIES, "is_driver": request.user.is_driver,
         "chips": active_filters(form) if form.is_bound and form.is_valid() else [],
+        "querystring": querystring.urlencode(),
+        "page_range": page.paginator.get_elided_page_range(page.number, on_each_side=2, on_ends=1),
     })
 
 

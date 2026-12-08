@@ -42,7 +42,7 @@
   {% include "trips/_datalist.html" %}
 
   {% if trips %}
-  <div class="toolbar"><span class="count">{{ trips|length }} trip{{ trips|length|pluralize }}{% if searched %} match your search{% endif %}</span></div>
+  <div class="toolbar"><span class="count">{% with total=page.paginator.count %}{% if page.paginator.num_pages > 1 %}Showing {{ page.start_index }}–{{ page.end_index }} of {% endif %}{{ total }} trip{{ total|pluralize }}{% if searched %} match{{ total|pluralize:"es," }} your search{% endif %}{% endwith %}</span></div>
   <div class="table-wrap"><table class="table">
     <thead><tr>
       <th scope="col">Route</th><th scope="col">Departure</th>
@@ -63,6 +63,7 @@
     {% endfor %}
     </tbody>
   </table></div>
+  {% include "users/manage/_pagination.html" %}
   {% else %}
   <div class="empty">
     <svg class="icon" aria-hidden="true" style="width:32px;height:32px"><use href="#i-pin"/></svg>
