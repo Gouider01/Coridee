@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}Find a trip{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'trips/trips.css' %}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'users/users.css' %}"><link rel="stylesheet" href="{% static 'trips/trips.css' %}">{% endblock %}
 {% block content %}
 <header class="page-head">
   <div>
     <h1 class="page-head__title">Find a trip</h1>
-    <p class="page-head__lede">Search by route and date, then send a request to the driver.</p>
+    <p class="page-head__lede">Search by route, dates and price, then send a request to the driver.</p>
   </div>
   <div class="actions">
     {% if is_driver %}
@@ -23,11 +23,21 @@
     {% include "partials/_field.html" with field=form.from_city %}
     {% include "partials/_field.html" with field=form.to_city %}
     {% include "partials/_field.html" with field=form.date %}
+    {% include "partials/_field.html" with field=form.date_to %}
     {% include "partials/_field.html" with field=form.seats %}
-    <div class="actions">
+    {% include "partials/_field.html" with field=form.min_price %}
+    {% include "partials/_field.html" with field=form.max_price %}
+    {% include "partials/_field.html" with field=form.sort %}
+    <div class="actions search-form__actions">
       <button class="btn btn--primary" type="submit"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>Search</button>
       {% if searched %}<a class="btn btn--ghost" href="{% url 'trips:index' %}">Clear</a>{% endif %}
     </div>
+    {% if chips %}
+      <div class="chips search-form__chips" aria-label="Active filters">
+        {% for label, value in chips %}<span class="filter-chip">{{ label }}: <b>{{ value }}</b></span>{% endfor %}
+        <a href="{% url 'trips:index' %}">Clear all</a>
+      </div>
+    {% endif %}
   </form>
   {% include "trips/_datalist.html" %}
 

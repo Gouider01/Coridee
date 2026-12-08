@@ -208,7 +208,18 @@ def stop_formset(*, instance=None, data=None):
 
 
 class TripSearchForm(forms.Form):
-    """Passenger search: route and date."""
+    """Passenger search (story 3.5): route, date or date range, seats, price range and sort.
+
+    `date` alone means "on this day". With `date_to` it becomes a range from `date`
+    (or today when empty) to `date_to`, both days included.
+    """
+
+    SORTS = [
+        ("departure", "Earliest departure"),
+        ("price", "Cheapest first"),
+        ("-price", "Most expensive first"),
+        ("seats", "Most seats left"),
+    ]
 
     from_city = forms.CharField(
         label="From", required=False, max_length=60,
@@ -229,6 +240,31 @@ class TripSearchForm(forms.Form):
         error_messages={"invalid": "Enter a whole number.", "min_value": "At least 1 seat.",
                         "max_value": "At most 8 seats."},
     )
+    date_to = forms.DateField(
+        label="Until", required=False,
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        error_messages={"invalid": "Enter a valid date."},
+    )
+    min_price = forms.DecimalField(
+        label="Min price (TND)", required=False, min_value=0, max_value=MAX_PRICE,
+        max_digits=6, decimal_places=2,
+        widget=forms.NumberInput(attrs={"min": 0, "max": MAX_PRICE, "step": "0.5",
+                                        "inputmode": "decimal", "placeholder": "0"}),
+        error_messages={"invalid": "Enter a valid price.", "min_value": "The price cannot be negative.",
+                        "max_value": f"At most {MAX_PRICE} TND.",
+                        "max_decimal_places": "At most 2 decimals."},
+    )
+    max_price = forms.DecimalField(
+        label="Max price (TND)", required=False, min_value=0, max_value=MAX_PRICE,
+        max_digits=6, decimal_places=2,
+        widget=forms.NumberInput(attrs={"min": 0, "max": MAX_PRICE, "step": "0.5",
+                                        "inputmode": "decimal", "placeholder": str(MAX_PRICE)}),
+        error_messages={"invalid": "Enter a valid price.", "min_value": "The price cannot be negative.",
+                        "max_value": f"At most {MAX_PRICE} TND.",
+                        "max_decimal_places": "At most 2 decimals."},
+    )
+    sort = forms.ChoiceField(label="Sort", required=False, choices=SORTS,
+                             error_messages={"invalid_choice": "Choose a sort order from the list."})
 
     def clean_from_city(self):
         return normalize_city(self.cleaned_data.get("from_city"))
@@ -242,11 +278,25 @@ class TripSearchForm(forms.Form):
             raise forms.ValidationError("Choose today or a later date.")
         return day
 
+    def clean_date_to(self):
+        day = self.cleaned_data.get("date_to")
+        if day and day < timezone.localdate():
+            raise forms.ValidationError("Choose today or a later date.")
+        if day and day > timezone.localdate() + timedelta(days=MAX_DAYS_AHEAD):
+            raise forms.ValidationError(f"Trips are published at most {MAX_DAYS_AHEAD} days ahead.")
+        return day
+
     def clean(self):
         data = super().clean()
         a, b = data.get("from_city"), data.get("to_city")
         if a and b and a.casefold() == b.casefold():
             self.add_error("to_city", "Departure and arrival must be different cities.")
+        start, end = data.get("date"), data.get("date_to")
+        if start and end and end < start:
+            self.add_error("date_to", "The end date must be on or after the start date.")
+        low, high = data.get("min_price"), data.get("max_price")
+        if low is not None and high is not None and high < low:
+            self.add_error("max_price", "The max price must be at least the min price.")
         return data
 
 

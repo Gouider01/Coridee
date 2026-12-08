@@ -1,7 +1,7 @@
 """Module 3 - Gestion des trajets  ·  Owner: Wasim Snoussi  ·  Branch: Gestion-Trajets
 
 Pages
-  /trips/                  everyone logged in · search trips by route and date (admins -> manage)
+  /trips/                  everyone logged in · search trips: route, dates, seats, price, sort (admins -> manage)
   /trips/<id>/             everyone logged in · trip detail (book button for passengers)
   /trips/mine/             driver             · my published trips
   /trips/new/              driver             · publish a trip (route, stops, date, seats, price)
@@ -11,8 +11,6 @@ Pages
   /trips/manage/           admin              · all trips, search, delete
   /trips/manage/<id>/delete/
 """
-from datetime import datetime, time, timedelta
-
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -20,17 +18,20 @@ from django.db import transaction
 from django.db.models import Count, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
-from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from communication.models import Review
+from users.queries import active_filters
 from users.views import admin_required
 from vehicles.models import Vehicle
 
 from .cities import TUNISIAN_CITIES
 from .forms import TripForm, TripManageFilterForm, TripSearchForm, stop_formset
 from .models import Trip, TripStatus
+from .queries import search_trips
 from .services import TripError, cancel_trip, complete_trip, delete_trip
+
+SEARCH_FIELDS = ("from_city", "to_city", "date", "date_to", "seats", "min_price", "max_price")
 
 
 def _driver_required(view):
@@ -54,45 +55,19 @@ def _driver_required(view):
     return wrapper
 
 
-def _day_range(day):
-    start = timezone.make_aware(datetime.combine(day, time.min))
-    return start, start + timedelta(days=1)
-
-
 @login_required
 def index(request):
-    """Search the trips that can still be booked, by route and date."""
+    """Story 3.5 · search the trips that can still be booked: route, dates, seats, price, sort."""
     if request.user.is_administrator:
         return redirect("trips:manage")
 
     form = TripSearchForm(request.GET or None)
-    searched = bool(request.GET) and any(request.GET.get(k) for k in ("from_city", "to_city", "date", "seats"))
-    trips = Trip.objects.bookable().exclude(driver=request.user)
-
-    if form.is_bound and not form.is_valid():
-        trips = trips.none()
-    elif form.is_bound:
-        data = form.cleaned_data
-        origin, destination = data["from_city"], data["to_city"]
-        if origin:
-            trips = trips.filter(Q(departure_city__icontains=origin) | Q(stops__city__icontains=origin))
-        if destination:
-            trips = trips.filter(Q(arrival_city__icontains=destination) | Q(stops__city__icontains=destination))
-        if data["date"]:
-            start, end = _day_range(data["date"])
-            trips = trips.filter(departure_datetime__gte=start, departure_datetime__lt=end)
-        if data["seats"]:
-            trips = trips.filter(remaining_seats__gte=data["seats"])
-
-    trips = list(trips.select_related("driver", "vehicle").prefetch_related("stops").distinct())
-    if form.is_bound and form.is_valid():
-        origin, destination = form.cleaned_data["from_city"], form.cleaned_data["to_city"]
-        if origin or destination:   # the origin must come before the destination on the route
-            trips = [t for t in trips if t.serves(origin, destination)]
-
+    searched = any(request.GET.get(k) for k in SEARCH_FIELDS)
+    trips = search_trips(request.user, form)
     return render(request, "trips/index.html", {
         "form": form, "trips": trips, "searched": searched, "cities": TUNISIAN_CITIES,
         "is_driver": request.user.is_driver,
+        "chips": active_filters(form) if form.is_bound and form.is_valid() else [],
     })
 
 
