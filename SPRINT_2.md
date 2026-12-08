@@ -82,9 +82,10 @@ Same rules as Sprint 1: **validation on every form**, English UI, Cobalt Night d
 - [ ] **6.1** (vehicles part) Export the vehicles list as CSV / Excel / PDF
 
 **Module 3 · Trips** · Wasim Snoussi · `Gestion-Trajets` · `trips/`
-- [ ] **3.5** Passengers filter trips by date, route and price, with pagination · 5 pts
-- [ ] **3.6** Show the route and its stops on a map (e.g. Leaflet + OpenStreetMap, free, no API key) · 5 pts
-- [ ] **6.1** (trips part) Admin export of trips as CSV / Excel / PDF
+- [x] **3.5** Passengers filter trips by date, route and price, with pagination · 5 pts
+- [x] **3.6** Show the route and its stops on a map (e.g. Leaflet + OpenStreetMap, free, no API key) · 5 pts
+- [x] **6.1** (trips part) Admin export of trips as CSV / Excel / PDF
+- Details, demo script and demo data (`seed_trips_sprint2`): `HANDOVER_TRIPS_SPRINT2.md`
 
 **Module 4 · Reservations** · Selim Aschi · `Gestion-Reservations` · `reservations/`
 - [x] **4.4** QR ticket: the accepted booking's `ticket_code` shown as a QR code; the driver scans it at pickup → status `BOARDED` · 5 pts
