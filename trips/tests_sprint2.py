@@ -9,7 +9,8 @@ from datetime import timedelta
 from decimal import Decimal
 from io import BytesIO, StringIO
 
-from django.test import SimpleTestCase, override_settings
+from django.core.management import CommandError, call_command
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -19,7 +20,7 @@ from .forms import TripSearchForm
 from .maps import OSRM_URL, distance_km, route_map
 from .models import Stop, Trip, TripStatus
 from .queries import filter_trips, trip_stats
-from .tests import Base, future, make_trip, make_user
+from .tests import Base, future, make_trip, make_user, make_vehicle
 from .views import ADMIN_TRIPS_PER_PAGE, TRIPS_PER_PAGE
 
 
@@ -421,3 +422,21 @@ class ExportTests(AdminListBase):
         trips, _ = filter_trips({"q": "tunis"})
         self.assertEqual(trips.count(), 3)
         self.assertEqual(trip_stats(trips)["total"], 3)
+
+
+class SeedSprint2Tests(TestCase):
+    """The demo data used at the Sprint 2 validation."""
+
+    def test_needs_the_demo_drivers(self):
+        with self.assertRaisesMessage(CommandError, "seed_all --reset"):
+            call_command("seed_trips_sprint2", stdout=StringIO())
+
+    def test_creates_bookable_trips_once(self):
+        for i, name in enumerate(("leila", "youssef", "amine", "rania")):
+            make_vehicle(make_user(f"{name}@coride.tn", "DRIVER"), plate=f"{100 + i} TU 1000")
+        call_command("seed_trips_sprint2", stdout=StringIO())
+        count = Trip.objects.count()
+        self.assertGreater(Trip.objects.bookable().count(), TRIPS_PER_PAGE)   # 2 pages in the search
+        self.assertTrue(Stop.objects.filter(city="Bouficha").exists())       # the "not on the map" case
+        call_command("seed_trips_sprint2", stdout=StringIO())
+        self.assertEqual(Trip.objects.count(), count)
