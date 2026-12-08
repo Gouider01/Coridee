@@ -2,20 +2,25 @@
 
 3.5  passenger search: date range, price range, sort, pagination
 3.6  route map: city positions, map data, map on the trip page and on the form
+6.1  admin trips list (filters, sort, pagination) and CSV / Excel / PDF exports
 """
+import csv
 from datetime import timedelta
 from decimal import Decimal
+from io import BytesIO, StringIO
 
 from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from . import exports
 from .cities import CITY_COORDS, TUNISIAN_CITIES, city_lookup, city_point, known_city
 from .forms import TripSearchForm
 from .maps import OSRM_URL, distance_km, route_map
-from .models import Stop
-from .tests import Base, future, make_trip
-from .views import TRIPS_PER_PAGE
+from .models import Stop, Trip, TripStatus
+from .queries import filter_trips, trip_stats
+from .tests import Base, future, make_trip, make_user
+from .views import ADMIN_TRIPS_PER_PAGE, TRIPS_PER_PAGE
 
 
 def day(trip, plus=0):
@@ -265,3 +270,154 @@ class RouteMapPageTests(Base):
             self.assertContains(response, 'id="trip-city-lookup"')
             self.assertContains(response, "trips/map_preview.js")
             self.assertContains(response, f'data-routing="{OSRM_URL}"')
+
+
+class AdminListBase(Base):
+    def setUp(self):
+        super().setUp()
+        self.tunis = make_trip(self.driver, self.vehicle, departure_city="Tunis", arrival_city="Sousse",
+                               departure_datetime=future(2), price_per_seat="10.00", seats=4)
+        Stop.objects.create(trip=self.tunis, city="Hammamet", order=1)
+        self.tunis.remaining_seats = 1           # 3 seats booked
+        self.tunis.save()
+        self.sfax = make_trip(self.other_driver, self.other_vehicle, departure_city="Sfax",
+                              arrival_city="Gabès", departure_datetime=future(5), price_per_seat="25.00")
+        self.cancelled = make_trip(self.driver, self.vehicle, departure_city="Bizerte", arrival_city="Tunis",
+                                   departure_datetime=future(8), price_per_seat="40.00",
+                                   status=TripStatus.CANCELLED)
+        self.login(self.admin)
+
+    def listed(self, **params):
+        response = self.client.get(reverse("trips:manage"), params)
+        self.assertEqual(response.status_code, 200)
+        return response, list(response.context["trips"])
+
+
+class AdminListTests(AdminListBase):
+    """Story 6.1 · the administrators' list: search, filters, sort, pagination."""
+
+    def test_default_order_latest_departure_first(self):
+        self.assertEqual(self.listed()[1], [self.cancelled, self.sfax, self.tunis])
+
+    def test_search_several_words(self):
+        self.assertEqual(self.listed(q="tunis driver")[1], [self.cancelled, self.tunis])
+        self.assertEqual(self.listed(q="hammamet")[1], [self.tunis])                 # a stop
+        self.assertEqual(self.listed(q="7890")[1], [self.sfax])                       # the plate
+        self.assertEqual(self.listed(q="other@test.tn")[1], [self.sfax])             # the e-mail
+        self.assertEqual(self.listed(q="tunis gabès")[1], [])
+
+    def test_filters(self):
+        self.assertEqual(self.listed(status="CANCELLED")[1], [self.cancelled])
+        self.assertEqual(self.listed(route="tunis")[1], [self.cancelled, self.tunis])
+        self.assertEqual(self.listed(route="hammamet")[1], [self.tunis])
+        self.assertEqual(self.listed(driver="Other")[1], [self.sfax])
+        self.assertEqual(self.listed(min_price="20", max_price="30")[1], [self.sfax])
+        start = timezone.localtime(self.sfax.departure_datetime).date()
+        self.assertEqual(self.listed(date_from=start.isoformat(), date_to=start.isoformat())[1], [self.sfax])
+        self.assertEqual(self.listed(date_from=start.isoformat())[1], [self.cancelled, self.sfax])
+
+    def test_sorts(self):
+        self.assertEqual(self.listed(sort="departure")[1], [self.tunis, self.sfax, self.cancelled])
+        self.assertEqual(self.listed(sort="price")[1], [self.tunis, self.sfax, self.cancelled])
+        self.assertEqual(self.listed(sort="-price")[1], [self.cancelled, self.sfax, self.tunis])
+        self.assertEqual(self.listed(sort="booked")[1][0], self.tunis)
+
+    def test_bad_values_are_ignored_and_explained(self):
+        response, trips = self.listed(min_price="30", max_price="5", status="NOPE", date_from="31/31/2026")
+        self.assertEqual(set(trips), {self.cancelled})                              # min price 30 kept
+        self.assertContains(response, "The max price must be at least the min price.")
+        self.assertContains(response, "This filter was not applied.")
+        self.assertContains(response, "Enter a valid start date.")
+
+    def test_chips_and_counts(self):
+        response, _ = self.listed(route="tunis", status="OPEN")
+        self.assertContains(response, "Status: <b>Open")
+        self.assertContains(response, "City: <b>tunis")
+        self.assertContains(response, "Showing 1–1 of 1 trip (of 3)")
+
+    def test_pagination_keeps_the_filters(self):
+        for i in range(ADMIN_TRIPS_PER_PAGE + 2):
+            make_trip(self.driver, self.vehicle, departure_datetime=future(10, hours=i), price_per_seat="15")
+        response, trips = self.listed(max_price="15")
+        self.assertEqual(len(trips), ADMIN_TRIPS_PER_PAGE)
+        self.assertEqual(response.context["page"].paginator.count, ADMIN_TRIPS_PER_PAGE + 3)
+        self.assertContains(response, "?max_price=15&amp;page=2")
+        self.assertEqual(len(self.listed(max_price="15", page=2)[1]), 3)
+
+    def test_export_links_carry_the_filters(self):
+        response, _ = self.listed(route="sfax")
+        for fmt in ("csv", "xlsx", "pdf"):
+            self.assertContains(response, reverse("trips:manage_export", args=[fmt]) + "?route=sfax")
+
+    def test_admin_only(self):
+        for user in (self.sami, self.driver):
+            self.login(user)
+            self.assertEqual(self.client.get(reverse("trips:manage")).status_code, 403)
+
+
+class ExportTests(AdminListBase):
+    """Story 6.1 · CSV, Excel and PDF hold the same trips as the filtered screen."""
+
+    def export(self, fmt, **params):
+        response = self.client.get(reverse("trips:manage_export", args=[fmt]), params)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(f".{fmt}", response["Content-Disposition"])
+        return response
+
+    def test_csv_matches_the_filters(self):
+        response = self.export("csv", route="tunis", sort="price")
+        text = response.content.decode("utf-8")
+        self.assertTrue(text.startswith("\ufeff"))                                  # Excel reads the accents
+        rows = list(csv.reader(StringIO(text.lstrip("\ufeff"))))
+        self.assertEqual(rows[0][:4], ["#", "From", "To", "Stops"])
+        self.assertEqual([r[0] for r in rows[1:]], [str(self.tunis.pk), str(self.cancelled.pk)])
+        first = dict(zip(rows[0], rows[1]))
+        self.assertEqual(first["Stops"], "Hammamet")
+        self.assertEqual(first["Seats booked"], "3")
+        self.assertEqual(first["Plate"], "123 TU 4567")
+        self.assertEqual(first["Driver e-mail"], "driver@test.tn")
+
+    def test_excel_keeps_numbers(self):
+        from openpyxl import load_workbook
+        sheet = load_workbook(BytesIO(self.export("xlsx").content)).active
+        self.assertEqual(sheet.title, "Trips")
+        self.assertEqual(sheet.max_row, 4)                                            # header + 3 trips
+        headers = [c.value for c in sheet[1]]
+        price = sheet.cell(row=2, column=headers.index("Price per seat (TND)") + 1).value
+        self.assertEqual(price, 40)                                                   # latest departure first
+        self.assertIsInstance(sheet.cell(row=2, column=headers.index("Seats offered") + 1).value, int)
+
+    def test_pdf_report(self):
+        response = self.export("pdf", status="OPEN")
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        self.assertTrue(response.content.startswith(b"%PDF"))
+
+    def test_formula_injection_is_neutralised(self):
+        self.assertEqual(exports._safe("=HYPERLINK(1)"), "'=HYPERLINK(1)")
+        self.assertEqual(exports._safe("@cmd"), "'@cmd")
+        self.assertEqual(exports._safe("Tunis"), "Tunis")
+        self.assertEqual(exports._safe(Decimal("12.50")), Decimal("12.50"))
+
+    def test_unknown_format_and_access(self):
+        self.assertEqual(self.client.get(reverse("trips:manage_export", args=["doc"])).status_code, 404)
+        self.login(self.sami)
+        self.assertEqual(self.client.get(reverse("trips:manage_export", args=["csv"])).status_code, 403)
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("trips:manage_export", args=["csv"])).status_code, 302)
+
+    def test_stats_for_the_report(self):
+        stats = trip_stats(filter_trips({})[0])
+        self.assertEqual((stats["total"], stats["open"], stats["cancelled"]), (3, 2, 1))
+        self.assertEqual(stats["seats"], 7)              # the cancelled trip is not counted
+        self.assertEqual(stats["booked"], 3)
+        self.assertEqual(stats["fill_rate"], 43)
+        self.assertEqual(stats["average_price"], Decimal("25"))
+        empty = trip_stats(Trip.objects.none())
+        self.assertEqual((empty["total"], empty["fill_rate"], empty["average_price"]), (0, None, None))
+
+    def test_stats_not_doubled_by_stop_joins(self):
+        Stop.objects.create(trip=self.sfax, city="Tunis Nord", order=1)
+        Stop.objects.create(trip=self.sfax, city="Tunis Sud", order=2)
+        trips, _ = filter_trips({"q": "tunis"})
+        self.assertEqual(trips.count(), 3)
+        self.assertEqual(trip_stats(trips)["total"], 3)
