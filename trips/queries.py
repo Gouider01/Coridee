@@ -3,14 +3,15 @@
 search_trips   story 3.5 · the passenger search (route, dates, seats, price, sort)
 filter_trips   story 6.1 · the administrators' list; the CSV / Excel / PDF exports use
                the same function, so a file always matches the screen
+trip_stats     story 6.1 · the figures on top of the PDF report (same filtered trips)
 """
 from datetime import datetime, time, timedelta
 
-from django.db.models import F, Q
+from django.db.models import Avg, Count, F, Q, Sum
 from django.utils import timezone
 
 from .forms import TripManageFilterForm
-from .models import Trip
+from .models import Trip, TripStatus
 
 SEARCH_ORDER = {
     "departure": ["departure_datetime"],
@@ -129,3 +130,27 @@ def filter_trips(params):
 
     order = ADMIN_ORDER.get(data.get("sort") or "-departure")
     return trips.distinct().order_by(*order, "-pk"), form
+
+
+def trip_stats(trips):
+    """Story 6.1 · figures for the PDF report, computed on the SAME filtered trips.
+
+    The fill rate counts the seats booked on the trips that were not cancelled.
+    """
+    rows = Trip.objects.filter(pk__in=trips.values("pk"))   # no join duplicates from the filters
+    by_status = dict(rows.values_list("status").annotate(n=Count("pk")))
+    running = rows.exclude(status=TripStatus.CANCELLED).aggregate(
+        seats=Sum("seats"), left=Sum("remaining_seats"))
+    seats = running["seats"] or 0
+    booked = seats - (running["left"] or 0)
+    return {
+        "total": sum(by_status.values()),
+        "open": by_status.get(TripStatus.OPEN, 0),
+        "full": by_status.get(TripStatus.FULL, 0),
+        "completed": by_status.get(TripStatus.COMPLETED, 0),
+        "cancelled": by_status.get(TripStatus.CANCELLED, 0),
+        "seats": seats,
+        "booked": booked,
+        "fill_rate": round(100 * booked / seats) if seats else None,
+        "average_price": rows.aggregate(p=Avg("price_per_seat"))["p"],
+    }

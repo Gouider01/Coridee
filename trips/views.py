@@ -9,6 +9,7 @@ Pages
   /trips/<id>/cancel/      driver             · cancel my trip (open bookings are cancelled)
   /trips/<id>/complete/    driver             · confirm the trip took place (unlocks reviews)
   /trips/manage/           admin              · all trips: search, filters, sort, pages, delete
+  /trips/manage/export/<fmt>/  admin          · the filtered list as csv, xlsx or pdf (6.1)
   /trips/manage/<id>/delete/
 """
 from django.contrib import messages
@@ -30,7 +31,8 @@ from .cities import TUNISIAN_CITIES, city_lookup
 from .forms import TripForm, TripSearchForm, stop_formset
 from .maps import route_map, routing_url
 from .models import Trip, TripStatus
-from .queries import filter_trips, search_trips
+from . import exports
+from .queries import filter_trips, search_trips, trip_stats
 from .services import TripError, cancel_trip, complete_trip, delete_trip
 
 TRIPS_PER_PAGE = 10
@@ -240,6 +242,19 @@ def manage(request):
         "full_count": everything.filter(status=TripStatus.FULL).count(),
         "cancelled_count": everything.filter(status=TripStatus.CANCELLED).count(),
     })
+
+
+@admin_required
+def manage_export(request, fmt):
+    """Story 6.1 · the filtered list (every page) as CSV, Excel or a PDF report."""
+    if fmt not in ("csv", "xlsx", "pdf"):
+        raise Http404("Unknown export format.")
+    trips, form = filter_trips(request.GET)
+    if fmt == "csv":
+        return exports.export_csv(trips)
+    if fmt == "xlsx":
+        return exports.export_xlsx(trips)
+    return exports.export_pdf(trips, trip_stats(trips), active_filters(form), request.user)
 
 
 @admin_required

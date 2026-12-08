@@ -10,6 +10,7 @@ urlpatterns = [
     path("new/", views.create, name="create"),
     path("mine/", views.mine, name="mine"),
     path("manage/", views.manage, name="manage"),
+    path("manage/export/<str:fmt>/", views.manage_export, name="manage_export"),   # 6.1
     path("manage/<int:pk>/delete/", views.manage_delete, name="manage_delete"),
     path("<int:pk>/", views.detail, name="detail"),
     path("<int:pk>/edit/", views.edit, name="edit"),

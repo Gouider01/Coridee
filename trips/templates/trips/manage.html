@@ -51,6 +51,11 @@
 
   <div class="resultbar">
     <span class="count">{% if page.paginator.count %}Showing {{ page.start_index }}–{{ page.end_index }} of {{ page.paginator.count }} trip{{ page.paginator.count|pluralize }}{% if chips %} (of {{ total }}){% endif %}{% else %}0 trips{% endif %}</span>
+    <div class="exports" aria-label="Export this list">
+      <a class="btn btn--ghost btn--sm" href="{% url 'trips:manage_export' 'csv' %}{% if querystring %}?{{ querystring }}{% endif %}" download>CSV</a>
+      <a class="btn btn--ghost btn--sm" href="{% url 'trips:manage_export' 'xlsx' %}{% if querystring %}?{{ querystring }}{% endif %}" download>Excel</a>
+      <a class="btn btn--secondary btn--sm" href="{% url 'trips:manage_export' 'pdf' %}{% if querystring %}?{{ querystring }}{% endif %}" download>PDF report</a>
+    </div>
   </div>
 
   {% if trips %}
