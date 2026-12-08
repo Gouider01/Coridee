@@ -19,3 +19,9 @@
 .search-form__actions { justify-content: flex-end; }
 @media (min-width: 1100px) { .search-form__actions { grid-column: span 2; } }
 .search-form__chips { grid-column: 1 / -1; }
+
+/* Sprint 2 · story 3.6: route map (Leaflet) */
+.trip-map { position: relative; height: 340px; border-radius: var(--r-md); border: 1px solid var(--line); overflow: hidden; background: var(--n-50); z-index: 0; }
+@media (min-width: 760px) { .trip-map { height: 400px; } }
+.trip-map--off { display: grid; place-items: center; height: auto; min-height: 120px; padding: var(--s-4); color: var(--text-2); font-size: var(--t-sm); text-align: center; }
+.trip-map__label { font-weight: 600; font-size: 12px; color: var(--cobalt-900); border-color: var(--cobalt-200); box-shadow: 0 2px 6px rgb(13 28 84 / 0.12); }

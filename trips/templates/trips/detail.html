@@ -2,7 +2,8 @@
 {% load static %}
 {% block title %}{{ trip.departure_city }} → {{ trip.arrival_city }}{% endblock %}
 {% block page_class %} page--narrow{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'trips/trips.css' %}">{% endblock %}
+{% block extra_css %}{% if route_map.show %}{% include "trips/_leaflet.html" with part="css" %}{% endif %}<link rel="stylesheet" href="{% static 'trips/trips.css' %}">{% endblock %}
+{% block extra_js %}{% if route_map.show %}{% include "trips/_leaflet.html" with part="js" %}{% endif %}{% endblock %}
 {% block content %}
 {% if user.is_administrator %}
   <a class="crumb" href="{% url 'trips:manage' %}"><svg class="icon icon--sm" aria-hidden="true"><use href="#i-arrow-left"/></svg>All trips</a>
@@ -28,6 +29,15 @@
       {% for s in stops %}<li class="timeline__item"><span class="timeline__city">{{ s.city }}</span><span class="timeline__tag">Stop</span></li>{% endfor %}
       <li class="timeline__item timeline__item--end"><span class="timeline__city">{{ trip.arrival_city }}</span><span class="timeline__tag">Arrival</span></li>
     </ol>
+    {% if route_map.show %}
+      <div class="trip-map mt-6" id="trip-map" data-routing="{{ route_map.routing }}"
+           role="region" aria-label="Map of the route from {{ trip.departure_city }} to {{ trip.arrival_city }}"></div>
+      <p class="small muted mt-2" id="trip-map-caption" aria-live="polite">About {{ route_map.km }} km as the crow flies.</p>
+      {{ route_map.points|json_script:"trip-map-data" }}
+    {% endif %}
+    {% if route_map.missing %}
+      <p class="small muted{% if not route_map.show %} mt-4{% endif %}">Not on the map: {{ route_map.missing|join:", " }} (not in our list of cities).</p>
+    {% endif %}
   </section>
 
   <section class="sheet">

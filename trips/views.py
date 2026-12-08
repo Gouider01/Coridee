@@ -2,7 +2,7 @@
 
 Pages
   /trips/                  everyone logged in · search trips: route, dates, seats, price, sort (admins -> manage)
-  /trips/<id>/             everyone logged in · trip detail (book button for passengers)
+  /trips/<id>/             everyone logged in · trip detail, route map (book button for passengers)
   /trips/mine/             driver             · my published trips
   /trips/new/              driver             · publish a trip (route, stops, date, seats, price)
   /trips/<id>/edit/        driver             · edit my trip
@@ -28,6 +28,7 @@ from vehicles.models import Vehicle
 
 from .cities import TUNISIAN_CITIES
 from .forms import TripForm, TripManageFilterForm, TripSearchForm, stop_formset
+from .maps import route_map
 from .models import Trip, TripStatus
 from .queries import search_trips
 from .services import TripError, cancel_trip, complete_trip, delete_trip
@@ -103,6 +104,7 @@ def detail(request, pk):
             ]
     return render(request, "trips/detail.html", {
         "trip": trip, "stops": list(trip.stops.all()), "is_owner": is_owner,
+        "route_map": route_map(trip.route_cities()),   # story 3.6
         "can_book": user.is_passenger and not is_owner and trip.is_bookable,
         "my_booking": my_booking, "pending_count": pending,
         "show_plate": is_owner or user.is_administrator,
