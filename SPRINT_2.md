@@ -96,6 +96,7 @@ Same rules as Sprint 1: **validation on every form**, English UI, Cobalt Night d
   - WebSocket `/ws/chat/<id>/` (members only); every change (message, edit, reaction, read, typing) pushes an event and the page syncs at once. Without the socket the page falls back to polling.
   - `runserver` now runs Daphne: run `pip install -r requirements.txt` (adds `channels`, `daphne`).
   - Average rating (from 3 reviews) on *My profile* and on the admin user page.
+  - Demo data: `python manage.py seed_communication_sprint2` (after `seed_all --reset`): Leila gets 4 reviews, so her average shows.
 - [x] **6.1** (reviews part) Admin export of reviews as CSV / Excel / PDF (Review moderation page)
 
 > Points for the 6.1 parts: agree in the team. The users part counts 3.
