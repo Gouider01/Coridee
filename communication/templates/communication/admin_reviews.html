@@ -8,7 +8,11 @@
         <p class="eyebrow">ADMIN</p>
         <h1>Review moderation</h1>
     </div>
-    <a class="button button-secondary" href="{% url 'communication:admin_review_export_csv' %}">Export CSV</a>
+    <div class="export-actions">
+        <a class="button button-secondary" href="{% url 'communication:admin_review_export_csv' %}">Export CSV</a>
+        <a class="button button-secondary" href="{% url 'communication:admin_review_export' 'xlsx' %}">Export Excel</a>
+        <a class="button button-secondary" href="{% url 'communication:admin_review_export' 'pdf' %}">Export PDF</a>
+    </div>
 </div>
 <div class="card-list">
     {% for review in page %}
