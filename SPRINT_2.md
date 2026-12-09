@@ -92,8 +92,11 @@ Same rules as Sprint 1: **validation on every form**, English UI, Cobalt Night d
 - [ ] **6.1** (reservations part) Admin export of reservations as CSV / Excel / PDF
 
 **Module 5 · Communication & reviews** · Ahmed Ridha Lazhari · `Gestion-Communication` · `communication/`
-- [ ] **5.4** Real-time messages (replace polling with WebSockets, e.g. Django Channels) and the average rating shown on profiles · 5 pts
-- [ ] **6.1** (reviews part) Admin export of reviews as CSV / Excel / PDF (optional)
+- [x] **5.4** Real-time messages (replace polling with WebSockets, e.g. Django Channels) and the average rating shown on profiles · 5 pts
+  - WebSocket `/ws/chat/<id>/` (members only); every change (message, edit, reaction, read, typing) pushes an event and the page syncs at once. Without the socket the page falls back to polling.
+  - `runserver` now runs Daphne: run `pip install -r requirements.txt` (adds `channels`, `daphne`).
+  - Average rating (from 3 reviews) on *My profile* and on the admin user page.
+- [x] **6.1** (reviews part) Admin export of reviews as CSV / Excel / PDF (Review moderation page)
 
 > Points for the 6.1 parts: agree in the team. The users part counts 3.
 > Need something from the Users module (a new field, a helper)? Ask Alaaeddine, don't edit `users/` yourself.
