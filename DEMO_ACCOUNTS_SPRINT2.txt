@@ -1,0 +1,77 @@
+CoRide - Sprint 2 demo guide
+============================
+
+All accounts end in @coride.tn
+Password for every account: Demo12345!
+Site: http://127.0.0.1:8000/
+
+
+1. SETUP - run it RIGHT BEFORE the demo (about 1 minute)
+--------------------------------------------------------
+Sami's QR ticket is for a trip leaving 1 hour after the seed runs, and boarding
+only opens 2 hours before departure. If you rehearse, run everything again.
+
+  git checkout sprint-2
+  git pull origin sprint-2
+  pip install -r requirements.txt          (new packages: channels, daphne, openpyxl, reportlab)
+  python manage.py migrate
+  python manage.py seed_all --reset
+  python manage.py seed_trips_sprint2
+  python manage.py seed_reservations_sprint2
+  python manage.py seed_communication_sprint2
+  python manage.py runserver
+
+E-mails (password reset, confirmation, expiry alerts) are printed in the
+terminal that runs runserver: copy the link from there.
+For the chat demo, use two different browsers (or one normal + one private window).
+
+
+2. ACCOUNTS
+-----------
+admin@coride.tn     Administrator   users, vehicles, trips, bookings, reviews: filters + exports
+sami@coride.tn      Passenger       trip search, QR ticket, chat with Leila
+leila@coride.tn     Driver          scans Sami's ticket, live map, 4 reviews (average shows)
+youssef@coride.tn   Driver          marks a no-show
+nour@coride.tn      Passenger       2 old no-shows (one more = suspended); can review Amine
+amine@coride.tn     Driver          not reviewed yet by Nour
+ines@coride.tn      Passenger       use her to show the 5-wrong-passwords lock
+karim, hedi         Passengers
+
+
+3. SCRIPT - one step per story (show a wrong value first, to prove the validation)
+-----------------------------------------------------------------------------------
+USERS (Alaaeddine)
+  1.11 admin  Users: search "sa", filter type + status, sort, page 2 (filters stay)
+  6.1  admin  same list -> CSV / Excel / PDF: only the filtered rows
+  1.7  admin  Users -> Statistics: by type, status, city, sign-ups per month
+  1.6  ines   5 wrong passwords -> "locked for 15 minutes"; admin -> Ines -> Unlock
+  1.5  visitor  Login -> Forgot password -> link in the terminal -> new password
+  1.4  visitor  Sign up -> yellow "confirm your e-mail" banner -> link in the terminal
+
+VEHICLES (Abdallah)
+  2.4  admin  Vehicles: search a plate, filter status, sort, pages
+  6.1  admin  same list -> CSV / Excel / PDF
+  2.5  terminal: python manage.py check_expiry -> e-mails at 30 / 7 days and expired;
+              the driver sees the warning on "My vehicles"
+
+TRIPS (Wasim)
+  3.5  sami   Find a trip: From Tunis, max price 20, cheapest first, page 2.
+              Errors: end date before start date; max price below min price
+  3.6  sami   open a trip with stops: road route on the map.
+       leila  Publish a trip: type Tunis then Sfax -> the map draws itself
+  6.1  admin  Trips: filter status + price -> CSV / Excel / PDF report
+
+RESERVATIONS (Selim)
+  4.4  sami   My bookings -> Tunis -> Nabeul -> Ticket (QR + code)
+       leila  Scan a ticket -> type the code -> Valid ticket -> Confirm boarding -> Boarded
+              scan again -> "already boarded"
+  4.5  youssef  Requests received -> No-show on the Sfax -> Gabes trip
+       nour   My bookings -> no-show warning
+  6.1  admin  Bookings: filter status, route, dates -> CSV / Excel / PDF
+
+COMMUNICATION (Ahmed)
+  5.4  sami + leila (two browsers) open their chat: a message, "typing..." and "Seen"
+              appear at once (WebSocket, no page refresh)
+  5.4  leila  My profile -> Average rating: 4.5 / 5, 4 reviews
+       nour   Amine's finished trip -> Review: rating 0 -> error, then 4 stars -> saved
+  6.1  admin  Review moderation -> CSV / Excel / PDF
