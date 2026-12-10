@@ -102,4 +102,9 @@ urlpatterns = [
         views.admin_review_export_csv,
         name="admin_review_export_csv",
     ),
+    path(
+        "manage/reviews/export/<str:fmt>/",
+        views.admin_review_export,
+        name="admin_review_export",
+    ),
 ]

@@ -1,0 +1,6 @@
+<div class="dl__item"><dt>Average rating</dt><dd>
+  {% if average is not None %}<strong>★ {{ average }}</strong> / 5 · {{ count }} review{{ count|pluralize }}
+  {% elif count %}Not enough reviews yet ({{ count }} of {{ minimum }})
+  {% else %}No reviews yet{% endif %}
+  {% if count %} · <a href="{% url 'communication:user_reviews' person.pk %}">See reviews</a>{% endif %}
+</dd></div>

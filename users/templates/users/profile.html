@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load ratings %}
 {% block title %}My profile{% endblock %}
 
 {% block content %}
@@ -16,6 +17,7 @@
         <div class="dl__item"><dt>Phone</dt><dd>{{ person.formatted_phone|default:"—" }}</dd></div>
         <div class="dl__item"><dt>Date of birth</dt><dd>{% if person.date_of_birth %}{{ person.date_of_birth|date:"j F Y" }} · {{ person.age }} years{% else %}—{% endif %}</dd></div>
         <div class="dl__item"><dt>City</dt><dd>{{ person.city|default:"—" }}</dd></div>
+        {% user_rating person %}
       </dl>
     </section>
 

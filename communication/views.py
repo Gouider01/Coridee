@@ -42,6 +42,8 @@ from .models import (
     VoiceCallParticipant,
     VoiceCallSignal,
 )
+from .ratings import rating_summary
+from .realtime import notify_conversation
 from .services import create_message, delete_message, edit_message
 
 
@@ -222,6 +224,7 @@ def _mark_messages_read(conversation, participant, message_ids):
         Message.objects.filter(pk__in=unread_ids, read_at__isnull=True).update(
             read_at=timezone.now()
         )
+        notify_conversation(conversation.pk, "read")  # 5.4: "Seen" appears at once
 
 
 def _is_online(participant):
@@ -1438,8 +1441,8 @@ def user_reviews(request, user_id):
     reviews = Review.objects.filter(
         target_participant=target_participant
     ).select_related("reviewer_participant")
-    summary = reviews.aggregate(count=Count("pk"), average=Avg("rating"))
-    average_rating = round(summary["average"], 1) if summary["count"] >= 3 else None
+    summary = rating_summary(target)
+    average_rating = summary["average"]
     return render(
         request,
         "communication/user_reviews.html",
@@ -1500,6 +1503,26 @@ def admin_review_export_csv(request):
             ]
         )
     return response
+
+
+@login_required
+def admin_review_export(request, fmt):
+    """Sprint 2 · 6.1 (reviews part): Excel or PDF export of all reviews."""
+    if not request.user.is_staff:
+        raise PermissionDenied
+    if fmt not in ("xlsx", "pdf"):
+        raise Http404
+    from . import exports
+
+    reviews = Review.objects.select_related(
+        "reviewer_participant",
+        "reviewer_participant__user",
+        "target_participant",
+        "target_participant__user",
+    ).order_by("-review_date")
+    if fmt == "xlsx":
+        return exports.export_xlsx(reviews)
+    return exports.export_pdf(reviews, request.user)
 
 
 @require_GET

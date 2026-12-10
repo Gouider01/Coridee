@@ -26,6 +26,12 @@
     let loadingOlderMessages = false;
     let pinnedSignature = null;
     let polling = false;
+    let pollAgain = false;
+    // Sprint 2 · 5.4: WebSocket of this conversation. While it is open, the
+    // server pushes "something changed" and the page syncs at once; the old
+    // 1-second polling becomes a slow 5-second check (presence, typing expiry).
+    let socketOpen = false;
+    let socketRetry = 1000;
     let typingActive = false;
     let typingTimer;
     let lastTypingSentAt = 0;
@@ -671,7 +677,11 @@
     }
 
     async function poll() {
-        if (polling || document.visibilityState === "hidden") return;
+        if (document.visibilityState === "hidden") return;
+        if (polling) {
+            pollAgain = true;
+            return;
+        }
         polling = true;
         try {
             const params = new URLSearchParams({
@@ -737,7 +747,28 @@
             errorBox.textContent = "Connection lost. Reconnecting…";
         } finally {
             polling = false;
+            if (pollAgain) {
+                pollAgain = false;
+                poll();
+            }
         }
+    }
+
+    function connectSocket() {
+        if (!list.dataset.wsPath || !("WebSocket" in window)) return;
+        const scheme = window.location.protocol === "https:" ? "wss" : "ws";
+        const socket = new WebSocket(`${scheme}://${window.location.host}${list.dataset.wsPath}`);
+        socket.addEventListener("open", () => {
+            socketOpen = true;
+            socketRetry = 1000;
+            poll();
+        });
+        socket.addEventListener("message", () => poll());
+        socket.addEventListener("close", () => {
+            socketOpen = false;
+            window.setTimeout(connectSocket, socketRetry);
+            socketRetry = Math.min(socketRetry * 2, 30000);
+        });
     }
 
     form.addEventListener("submit", async (event) => {
@@ -1012,7 +1043,12 @@
     });
     list.scrollTop = list.scrollHeight;
     poll();
-    window.setInterval(poll, 1000);
+    connectSocket();
+    let pollTicks = 0;
+    window.setInterval(() => {
+        pollTicks += 1;
+        if (!socketOpen || pollTicks % 5 === 0) poll();
+    }, 1000);
     document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") poll();
     });

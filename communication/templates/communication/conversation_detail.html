@@ -126,6 +126,7 @@
         class="message-list"
         aria-live="polite"
         data-poll-url="{% url 'communication:poll_messages' conversation.id %}"
+        data-ws-path="/ws/chat/{{ conversation.id }}/"
         data-next-id="{{ latest_message_id }}"
         data-oldest-id="{{ oldest_message_id }}"
         data-has-older="{{ has_older_messages|yesno:'true,false' }}"
