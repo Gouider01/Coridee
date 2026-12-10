@@ -1,0 +1,16 @@
+{% autoescape off %}Hello {{ owner.first_name|default:owner.email }},
+
+This is an automated document reminder from CoRide for your vehicle:
+  {{ vehicle.brand }} {{ vehicle.model }} ({{ vehicle.plate_number }})
+
+The following document(s) require your attention:
+{% for item in alerts %}- {{ item.doc.get_document_type_display }}{% if item.doc.number %} ({{ item.doc.number }}){% endif %}: {{ item.label }} — expiry date {{ item.doc.expiry_date|date:"d/m/Y" }}{% if item.days < 0 %} ({{ item.days_abs }} day{{ item.days_abs|pluralize }} overdue){% elif item.days == 0 %} (expires today){% else %} ({{ item.days }} day{{ item.days|pluralize }} remaining){% endif %}
+{% endfor %}
+{% if has_expired %}Because at least one document has expired, this vehicle has been marked "Documents expired" until renewed documents are submitted and verified.
+{% else %}Please renew and upload your updated document(s) before the expiry date to avoid any interruption to your trips.
+{% endif %}
+Update your vehicle documents here:
+{{ edit_url }}
+
+The CoRide team
+{% endautoescape %}

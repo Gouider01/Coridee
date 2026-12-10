@@ -1,11 +1,13 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Vehicle Administration{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'users/users.css' %}">{% endblock %}
 
 {% block content %}
 <header class="page-head">
   <div>
     <h1 class="page-head__title">Vehicle Administration</h1>
-    <p class="page-head__lede">Review vehicle documents, validate roadworthiness, and promote members to drivers.</p>
+    <p class="page-head__lede">Review vehicle documents, track expiry alerts, and promote members to drivers.</p>
   </div>
   <a class="btn btn--secondary" href="{% url 'users:manage' %}">
     <svg class="icon" aria-hidden="true"><use href="#i-users"/></svg>User administration
@@ -49,29 +51,52 @@
       <span>Refused</span>
     </div>
   </div>
+  <div class="stat">
+    <span class="stat__glyph stat__glyph--saffron">
+      <svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg>
+    </span>
+    <div>
+      <b data-count="{{ expiring_soon_count }}">{{ expiring_soon_count }}</b>
+      <span>Expiring ≤ 30d</span>
+    </div>
+  </div>
 </div>
 
 <section class="sheet sheet--flush">
-  <form class="toolbar" method="get" role="search" style="display:flex;flex-wrap:wrap;gap:var(--s-3);padding:var(--s-4);border-bottom:1px solid var(--line);align-items:center;">
-    <label class="search" style="flex:1;min-width:240px;position:relative;display:flex;align-items:center;">
-      <span class="visually-hidden">Search vehicles</span>
-      <svg class="icon" aria-hidden="true" style="position:absolute;inset-inline-start:12px;color:var(--n-400);"><use href="#i-search"/></svg>
-      <input type="search" name="q" value="{{ q }}" placeholder="Search by plate, make, model or owner..." style="padding-inline-start:38px;">
-    </label>
-    <div style="min-width:180px;">
-      <select name="status" class="input" style="height:48px;" onchange="this.form.submit()">
-        <option value="">All statuses</option>
-        <option value="PENDING" {% if selected_status == 'PENDING' %}selected{% endif %}>Pending review</option>
-        <option value="ACCEPTED" {% if selected_status == 'ACCEPTED' %}selected{% endif %}>Accepted</option>
-        <option value="REFUSED" {% if selected_status == 'REFUSED' %}selected{% endif %}>Refused</option>
-        <option value="DOCUMENTS_EXPIRED" {% if selected_status == 'DOCUMENTS_EXPIRED' %}selected{% endif %}>Documents expired</option>
-      </select>
+  <form class="filters" method="get" role="search" aria-label="Filter vehicles">
+    <div class="filters__row">
+      <label class="search">
+        <span class="visually-hidden">Search vehicles</span>
+        <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+        <input type="search" name="q" value="{{ form.q.value|default:'' }}" placeholder="Search by plate, brand, model, color or owner (several words)">
+      </label>
+      <label class="field filters__sort"><span>Sort</span>{{ form.sort }}</label>
     </div>
-    <button class="btn btn--secondary btn--sm" type="submit">Filter</button>
-    {% if q or selected_status %}
-      <a class="btn btn--ghost btn--sm" href="{% url 'vehicles:manage' %}">Clear</a>
+    <div class="filters__row">
+      <label class="field"><span>Status</span>{{ form.status }}</label>
+      <label class="field"><span>Brand</span><input type="text" name="brand" value="{{ form.brand.value|default:'' }}" placeholder="Any brand"></label>
+      <label class="field"><span>Seats</span><input type="number" name="seats" min="1" max="8" value="{{ form.seats.value|default:'' }}" placeholder="Any"></label>
+      <label class="field"><span>Documents</span>{{ form.expiry }}</label>
+      <div class="filters__actions">
+        <button class="btn btn--primary btn--sm" type="submit"><svg class="icon icon--sm" aria-hidden="true"><use href="#i-search"/></svg>Apply</button>
+      </div>
+    </div>
+    {% if chips %}
+      <div class="chips" aria-label="Active filters">
+        {% for label, value in chips %}<span class="filter-chip">{{ label }}: <b>{{ value }}</b></span>{% endfor %}
+        <a href="{% url 'vehicles:manage' %}">Clear all</a>
+      </div>
     {% endif %}
   </form>
+
+  <div class="resultbar">
+    <span class="count">{% if page.paginator.count %}Showing {{ page.start_index }}–{{ page.end_index }} of {{ page.paginator.count }} vehicle{{ page.paginator.count|pluralize }}{% if chips %} (of {{ total_count }}){% endif %}{% else %}0 vehicles{% endif %}</span>
+    <div class="exports" aria-label="Export this list">
+      <a class="btn btn--ghost btn--sm" href="{% url 'vehicles:manage_export' 'csv' %}{% if querystring %}?{{ querystring }}{% endif %}" download>CSV</a>
+      <a class="btn btn--ghost btn--sm" href="{% url 'vehicles:manage_export' 'xlsx' %}{% if querystring %}?{{ querystring }}{% endif %}" download>Excel</a>
+      <a class="btn btn--secondary btn--sm" href="{% url 'vehicles:manage_export' 'pdf' %}{% if querystring %}?{{ querystring }}{% endif %}" download>PDF report</a>
+    </div>
+  </div>
 
   {% if vehicles %}
     <div class="table-wrap">
@@ -82,6 +107,7 @@
             <th scope="col">Vehicle</th>
             <th scope="col">Owner</th>
             <th scope="col" class="hide-sm">Seats</th>
+            <th scope="col">Documents</th>
             <th scope="col">Status</th>
             <th scope="col" class="hide-sm">Submitted</th>
             <th scope="col" class="table__end"><span class="visually-hidden">Actions</span></th>
@@ -114,6 +140,18 @@
                 </div>
               </td>
               <td class="nowrap hide-sm">{{ v.seats }}</td>
+              <td class="nowrap">
+                <span style="font-size:var(--t-xs);font-weight:600;">{{ v.documents.count }} / 3</span>
+                {% if v.worst_expiry_urgency == 'expired' %}
+                  <span class="badge badge--suspended">Expired doc</span>
+                {% elif v.worst_expiry_urgency == 'urgent' %}
+                  <span class="badge badge--suspended">≤ 7d left</span>
+                {% elif v.worst_expiry_urgency == 'soon' %}
+                  <span class="badge badge--pending">≤ 30d left</span>
+                {% elif not v.has_all_documents %}
+                  <span class="badge badge--neutral">Incomplete</span>
+                {% endif %}
+              </td>
               <td>
                 {% if v.status == 'ACCEPTED' %}
                   <span class="badge badge--active">Accepted</span>
@@ -136,11 +174,12 @@
         </tbody>
       </table>
     </div>
+    {% include "users/manage/_pagination.html" %}
   {% else %}
     <div class="empty">
       <svg class="icon" aria-hidden="true" style="width:36px;height:36px"><use href="#i-search"/></svg>
-      <strong>No vehicles match your criteria</strong>
-      <p>Try searching with another keyword or changing the status filter.</p>
+      <strong>No vehicles match these filters</strong>
+      <p>Remove a filter or try another search term.</p>
       <a class="btn btn--secondary" href="{% url 'vehicles:manage' %}">Show all vehicles</a>
     </div>
   {% endif %}

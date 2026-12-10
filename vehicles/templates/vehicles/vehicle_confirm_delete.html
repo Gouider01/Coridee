@@ -26,16 +26,27 @@
   <p>
     You are about to delete <strong>{{ vehicle.brand }} {{ vehicle.model }}</strong> with license plate <code>{{ vehicle.plate_number }}</code>.
   </p>
-  <p class="muted" style="font-size:var(--t-sm);">
-    All attached files (driver's license, registration carte grise, insurance policy) will be permanently erased from disk.
-  </p>
+  {% if linked_trips_count %}
+    <div class="banner" role="alert" style="margin-bottom: var(--s-4); background: var(--red-50); border: 1.5px solid var(--red-200); border-radius: var(--r-md); padding: var(--s-3);">
+      <strong style="color: var(--red-700);">Cannot delete this vehicle</strong>
+      <p style="margin: 4px 0 0; font-size: var(--t-sm); color: var(--text);">
+        It is currently linked to <strong>{{ linked_trips_count }}</strong> trip{{ linked_trips_count|pluralize }}. Vehicles with trip history are protected to preserve reservations.
+      </p>
+    </div>
+  {% else %}
+    <p class="muted" style="font-size:var(--t-sm);">
+      All attached files (driver's license, registration carte grise, insurance policy) will be permanently erased from disk.
+    </p>
+  {% endif %}
 
   <form method="post" style="margin-top:var(--s-6);">
     {% csrf_token %}
     <div class="actions">
-      <button class="btn btn--danger-solid" type="submit">
-        <svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>Yes, delete this vehicle
-      </button>
+      {% if not linked_trips_count %}
+        <button class="btn btn--danger-solid" type="submit">
+          <svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>Yes, delete this vehicle
+        </button>
+      {% endif %}
       <a class="btn btn--secondary" href="{% url 'vehicles:detail' vehicle.pk %}">
         Keep vehicle
       </a>

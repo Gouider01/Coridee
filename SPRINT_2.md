@@ -76,10 +76,10 @@ Where to see it: `/users/manage/` (filters, export buttons), `/users/manage/stat
 Same rules as Sprint 1: **validation on every form**, English UI, Cobalt Night design, tests for each story.
 
 **Module 2 · Vehicles** · Abdallah Salhi · `Gestion-vehicules` · `vehicles/`
-- [ ] **2.4** Admin: list and search vehicles (plate, brand, owner, status) with filters and pagination · 2 pts
-- [ ] **2.5** Driver alerts 30 days and 7 days before a document expires (licence, registration, insurance) · 3 pts
+- [x] **2.4** Admin: list and search vehicles (plate, brand, owner, status) with filters and pagination · 2 pts
+- [x] **2.5** Driver alerts 30 days and 7 days before a document expires (licence, registration, insurance) · 3 pts
   - a management command (e.g. `python manage.py check_expiry`) that sends the e-mail, plus a warning on the driver's vehicles page
-- [ ] **6.1** (vehicles part) Export the vehicles list as CSV / Excel / PDF
+- [x] **6.1** (vehicles part) Export the vehicles list as CSV / Excel / PDF
 
 **Module 3 · Trips** · Wasim Snoussi · `Gestion-Trajets` · `trips/`
 - [x] **3.5** Passengers filter trips by date, route and price, with pagination · 5 pts
