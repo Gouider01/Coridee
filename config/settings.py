@@ -129,3 +129,7 @@ CORIDE = {
 COMMUNICATION_BLOCKED_TERMS = os.environ.get("CORIDE_BLOCKED_TERMS", "")
 # WebRTC servers for voice calls. Add a TURN server in production.
 COMMUNICATION_ICE_SERVERS = [{"urls": "stun:stun.l.google.com:19302"}]
+
+# Map tiles (story 3.6): OpenStreetMap blocks tile requests that carry no Referer.
+# Django's default "same-origin" strips it; this sends only the site origin to other sites.
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
