@@ -8,6 +8,7 @@ app_name = "trips"
 urlpatterns = [
     path("", views.index, name="index"),
     path("new/", views.create, name="create"),
+    path("suggest-price/", views.suggest_price, name="suggest_price"),          # Sprint 3 · 3.7
     path("mine/", views.mine, name="mine"),
     path("manage/", views.manage, name="manage"),
     path("manage/export/<str:fmt>/", views.manage_export, name="manage_export"),   # 6.1

@@ -1,0 +1,11 @@
+{
+ "start": -2.3164,
+ "weights": {
+  "distance": 0.9814,
+  "night": 0.104,
+  "weekend": 0.07,
+  "seats": -0.2392,
+  "stops": -0.0097
+ },
+ "spread": 0.124
+}

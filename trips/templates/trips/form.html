@@ -2,7 +2,7 @@
 {% load static %}
 {% block title %}{% if is_edit %}Edit trip{% else %}Publish a trip{% endif %}{% endblock %}
 {% block extra_css %}{% include "trips/_leaflet.html" with part="css" %}<link rel="stylesheet" href="{% static 'trips/trips.css' %}">{% endblock %}
-{% block extra_js %}{% include "trips/_leaflet.html" with part="js" %}<script src="{% static 'trips/map_preview.js' %}"></script>{% endblock %}
+{% block extra_js %}{% include "trips/_leaflet.html" with part="js" %}<script src="{% static 'trips/map_preview.js' %}"></script><script src="{% static 'trips/price.js' %}"></script>{% endblock %}
 {% block content %}
 <header class="page-head">
   <div>
@@ -51,6 +51,14 @@
         {% include "partials/_field.html" with field=form.vehicle %}
         {% include "partials/_field.html" with field=form.seats %}
         {% include "partials/_field.html" with field=form.price_per_seat %}
+      </div>
+      <div class="price-advice" id="price-advice" data-url="{% url 'trips:suggest_price' %}" aria-live="polite" hidden>
+        <div class="price-advice__top">
+          <p data-advice-text></p>
+          <button class="btn btn--secondary btn--sm" type="button" data-advice-use></button>
+        </div>
+        <ul data-advice-reasons></ul>
+        <p class="price-advice__verdict" data-advice-verdict></p>
       </div>
       {% include "partials/_field.html" with field=form.notes %}
     </fieldset>

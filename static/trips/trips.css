@@ -31,3 +31,13 @@
 /* Sprint 2 · story 6.1: admin list, price range next to the dates */
 .filters__prices { flex: 1 1 240px; max-width: 380px; align-items: flex-end; }
 .filters__prices .field { min-width: 100px; }
+
+/* Sprint 3 · story 3.7: fair price under the price field */
+.price-advice { margin-top: var(--s-4); padding: var(--s-4); border: 1px solid var(--cobalt-200); border-radius: var(--r-md); background: var(--cobalt-50); }
+.price-advice[hidden], .price-advice [hidden] { display: none; }
+.price-advice__top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.price-advice__top p { margin: 0; font-weight: 600; color: var(--cobalt-900); }
+.price-advice ul { margin: var(--s-2) 0 0; padding-left: 1.2em; font-size: var(--t-sm); color: var(--text-2); }
+.price-advice__verdict { margin: var(--s-2) 0 0; font-size: var(--t-sm); color: var(--turquoise-700); }
+.price-advice__verdict:empty { display: none; }
+.price-advice--high .price-advice__verdict { color: var(--saffron-800); }

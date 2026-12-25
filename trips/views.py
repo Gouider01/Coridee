@@ -18,19 +18,21 @@ from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, Q
-from django.http import Http404
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.http import require_POST
+from django.utils.dateparse import parse_datetime
+from django.views.decorators.http import require_GET, require_POST
 
 from communication.models import Review
 from users.queries import active_filters
 from users.views import admin_required
 from vehicles.models import Vehicle
 
+from .ai import price
 from .cities import TUNISIAN_CITIES, city_lookup
 from .forms import TripForm, TripSearchForm, stop_formset
 from .maps import route_map, routing_url
-from .models import Trip, TripStatus
+from .models import MAX_STOPS, Trip, TripStatus
 from . import exports
 from .queries import filter_trips, search_trips, trip_stats
 from .services import TripError, cancel_trip, complete_trip, delete_trip
@@ -142,6 +144,24 @@ def create(request):
     return render(request, "trips/form.html", {
         "form": form, "stops": stops, "is_edit": False, "cities": TUNISIAN_CITIES,
         **_map_preview()})
+
+
+@_driver_required
+@require_GET
+def suggest_price(request):
+    """Sprint 3 · story 3.7 · a fair price per seat for the route being typed (JSON)."""
+    ask = request.GET
+    cities = [ask.get("from", ""), *ask.getlist("stop")[:MAX_STOPS], ask.get("to", "")]
+    try:
+        when = parse_datetime(ask.get("when", ""))
+    except ValueError:                      # well written but impossible, such as 31 February
+        when = None
+    seats = int(ask["seats"]) if ask.get("seats", "") in set("12345678") else None
+    advice = price.suggest(cities, when=when, seats=seats, driver=request.user)
+    if advice is None:
+        return JsonResponse({"price": None, "message": "No price suggestion for this route: "
+                             "choose two different cities from the list."})
+    return JsonResponse(advice)
 
 
 @_driver_required
