@@ -330,7 +330,8 @@ TOPICS = {
             "véhicule pas encore validé", "compte conducteur", "supprimer ma voiture",
         ],
         "answer": "Open My vehicles, add your car and upload its three documents: driving licence, registration (carte grise) and "
-                  "insurance. When an administrator accepts it, you become a driver.",
+                  "insurance. CoRide reads the documents and fills in the fields for you to check. When an administrator accepts "
+                  "the car, you become a driver.",
         "link": ("My vehicles", "vehicles:index"),
     },
     "publish_trip": {
@@ -348,7 +349,7 @@ TOPICS = {
             "nouveau trajet conducteur", "fixer le prix de mon trajet", "offrir des places",
         ],
         "answer": "You need an accepted vehicle. Then open Publish a trip and give the route, up to {max_stops} stops, the date, "
-                  "the seats and the price. You can publish up to {days_ahead} days ahead.",
+                  "the seats and the price: CoRide suggests a fair one. You can publish up to {days_ahead} days ahead.",
         "link": ("Publish a trip", "trips:create"),
     },
     "cancel_trip": {

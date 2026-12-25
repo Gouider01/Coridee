@@ -254,7 +254,7 @@ Good to know while demoing:
 ## 7. Tests
 
 ```
-python manage.py test           # 175 tests, about 5 minutes
+python manage.py test           # 454 tests, a few minutes
 python manage.py test trips     # one module only
 ```
 
