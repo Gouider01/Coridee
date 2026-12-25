@@ -1,0 +1,34 @@
+{
+  "model": "logistic regression",
+  "training_data": "40000 SIMULATED accounts (see users/management/commands/train_risk_model.py)",
+  "figures_on_10000_other_simulated_accounts": {
+    "auc": 0.993,
+    "high": {
+      "precision": 0.973,
+      "recall": 0.878
+    },
+    "medium_or_high": {
+      "precision": 0.93,
+      "recall": 0.934
+    }
+  },
+  "intercept": -5.246,
+  "weights": {
+    "id_reused": 5.295,
+    "id_suspended": 2.694,
+    "face_mismatch": 4.026,
+    "face_unsure": 0.912,
+    "same_photo": 3.129,
+    "no_face": 0.826,
+    "no_documents": 0.508,
+    "email_unconfirmed": 1.916,
+    "email_disposable": 3.812,
+    "email_random": 2.295,
+    "email_other_name": 1.617,
+    "odd_name": 2.63,
+    "new_account": 1.675,
+    "no_profile_photo": 1.162,
+    "face_match": -2.103,
+    "verified": -4.034
+  }
+}

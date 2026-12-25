@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}Users{% endblock %}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'users/users.css' %}">{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'users/users.css' %}"><link rel="stylesheet" href="{% static 'users/ai.css' %}">{% endblock %}
 
 {% block content %}
 <header class="page-head">
@@ -10,6 +10,7 @@
     <p class="page-head__lede">Check identities, suspend fake accounts and manage administrators.</p>
   </div>
   <div class="page-head__actions" style="display:flex;gap:var(--s-2);flex-wrap:wrap">
+  <a class="btn btn--secondary" href="{% url 'users:manage_risk' %}"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>Fake-account check</a>
   <a class="btn btn--secondary" href="{% url 'users:manage_stats' %}"><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg>Statistics</a>
   <a class="btn btn--secondary" href="{% url 'users:manage_new_admin' %}"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>New administrator</a>
   </div>
@@ -78,7 +79,7 @@
           </tr>
         </thead>
         <tbody>
-          {% for person in people %}
+          {% for person, risk in people %}
             <tr>
               <td>
                 <div class="table__person">
@@ -97,7 +98,7 @@
                   <span class="verified-inline verified-inline--pending">{% include "partials/_seal.html" with fired=False %}<span class="verified-inline__text">Pending</span></span>
                 {% endif %}
               </td>
-              <td><span class="badge badge--{{ person.account_status|lower }}">{{ person.get_account_status_display }}</span></td>
+              <td><span class="badge badge--{{ person.account_status|lower }}">{{ person.get_account_status_display }}</span>{% if risk.level != "low" and not person.is_administrator %} {% include "users/manage/_risk_badge.html" %}{% endif %}</td>
               <td class="nowrap hide-sm">{{ person.date_joined|date:"j M Y" }}</td>
               <td class="table__end hide-sm"><a class="btn btn--ghost btn--sm table__go" href="{% url 'users:manage_detail' person.pk %}">Open <svg class="icon icon--sm arr" aria-hidden="true"><use href="#i-arrow-right"/></svg></a></td>
             </tr>

@@ -1,0 +1,29 @@
+/* Module 1 - Users · Sprint 3: face check (1.8) and fake-account risk (1.9), Cobalt Night tokens */
+
+.face { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-4); padding: var(--s-4) var(--s-5);
+  border-radius: var(--r-md); background: var(--n-50); border: 1px solid var(--n-200); }
+.face__text { flex: 1 1 260px; }
+.face__text p { margin: 2px 0 var(--s-1); color: var(--text-2); font-size: var(--t-sm); }
+.face__score { text-align: center; }
+.face__score b { display: block; font: 750 1.75rem / 1 var(--display); }
+.face__score span { font-size: var(--t-xs); color: var(--text-2); }
+.face--match { background: var(--turquoise-50); border-color: var(--turquoise-400); }
+.face--unsure, .face--no_face_id, .face--no_face_selfie, .face--error { background: var(--saffron-50); border-color: var(--saffron-400); }
+.face--no_match, .face--same_photo { background: var(--red-50); border-color: var(--red-200); }
+
+.risk { display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 12px 0 10px; border-radius: 999px;
+  font-size: var(--t-xs); font-weight: 550; white-space: nowrap; }
+.risk b { font: 750 1rem / 1 var(--display); }
+.risk--low { background: var(--turquoise-50); color: var(--turquoise-700); }
+.risk--medium { background: var(--saffron-50); color: var(--saffron-800); }
+.risk--high { background: var(--red-50); color: var(--red-700); }
+.risk-reasons { margin: 0; padding-inline-start: 1.1em; }
+.risk-reasons li + li { margin-top: 2px; }
+
+.risk-tabs { display: flex; flex-wrap: wrap; gap: var(--s-2); padding: var(--s-4); border-bottom: 1px solid var(--line); }
+.risk-tabs a { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 var(--s-4); border-radius: 999px;
+  border: 1px solid var(--n-200); color: var(--cobalt-700); font-size: var(--t-sm); font-weight: 550; text-decoration: none; }
+.risk-tabs a:hover { background: var(--cobalt-50); border-color: var(--cobalt-500); }
+.risk-tabs a[aria-current="page"] { background: var(--cobalt-700); border-color: var(--cobalt-700); color: #fff; }
+.risk-lists { display: grid; gap: var(--s-5); grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); font-size: var(--t-sm); }
+.risk-lists h3 { font-size: var(--t-md); margin-bottom: var(--s-2); }

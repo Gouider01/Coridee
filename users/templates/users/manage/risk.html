@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Fake-account check{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'users/users.css' %}"><link rel="stylesheet" href="{% static 'users/ai.css' %}">{% endblock %}
+
+{% block content %}
+<header class="page-head">
+  <div>
+    <h1 class="page-head__title">Fake-account check</h1>
+    <p class="page-head__lede">Each member has a risk score from 0 to 100, the riskiest first. It only advises: open the account before you decide.</p>
+  </div>
+  <a class="btn btn--secondary" href="{% url 'users:manage' %}"><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg>Back to users</a>
+</header>
+
+<section class="sheet sheet--flush">
+  <nav class="risk-tabs" aria-label="Risk level">
+    <a href="{% url 'users:manage_risk' %}"{% if not level %} aria-current="page"{% endif %}>All <b>{{ total }}</b></a>
+    <a href="?level=high"{% if level == "high" %} aria-current="page"{% endif %}>High <b>{{ counts.high }}</b></a>
+    <a href="?level=medium"{% if level == "medium" %} aria-current="page"{% endif %}>Medium <b>{{ counts.medium }}</b></a>
+    <a href="?level=low"{% if level == "low" %} aria-current="page"{% endif %}>Low <b>{{ counts.low }}</b></a>
+  </nav>
+  {% if page.object_list %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr>
+          <th scope="col">Name</th><th scope="col">Risk</th><th scope="col">Main reasons</th>
+          <th scope="col" class="hide-sm">Status</th><th scope="col" class="hide-sm">Joined</th>
+        </tr></thead>
+        <tbody>
+          {% for person, risk in page.object_list %}
+            <tr>
+              <td><div class="table__person">{% include "partials/_avatar.html" with person=person size="md" %}
+                <div><a href="{% url 'users:manage_detail' person.pk %}">{{ person.get_full_name }}</a><span>{{ person.email }}</span></div></div></td>
+              <td>{% include "users/manage/_risk_badge.html" %}</td>
+              <td>{% if risk.level == "low" %}<span class="muted">Nothing important</span>{% else %}<ul class="risk-reasons">{% for reason in risk.reasons|slice:":3" %}<li>{{ reason }}</li>{% endfor %}</ul>{% endif %}</td>
+              <td class="hide-sm"><span class="badge badge--{{ person.account_status|lower }}">{{ person.get_account_status_display }}</span></td>
+              <td class="nowrap hide-sm">{{ person.date_joined|date:"j M Y" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% include "users/manage/_pagination.html" %}
+  {% else %}
+    <div class="empty"><strong>No account at this level</strong><p>Choose another level above.</p></div>
+  {% endif %}
+</section>
+{% endblock %}

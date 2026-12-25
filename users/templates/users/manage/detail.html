@@ -1,6 +1,8 @@
 {% extends "base.html" %}
-{% load ratings %}
+{% load static ratings %}
 {% block title %}{{ person.get_full_name }}{% endblock %}
+
+{% block extra_css %}<link rel="stylesheet" href="{% static 'users/ai.css' %}">{% endblock %}
 
 {% block content %}
 <a class="crumb" href="{% url 'users:manage' %}"><svg class="icon icon--sm" aria-hidden="true"><use href="#i-arrow-left"/></svg>All users</a>
@@ -37,6 +39,7 @@
         {% include "users/_doc.html" with label="ID document" kind="id" file=person.id_document_image %}
         {% include "users/_doc.html" with label="Selfie" kind="selfie" file=person.selfie %}
       </div>
+      {% include "users/manage/_face_check.html" %}
       <div class="actions mt-6">
         {% if person.identity_verified %}
           <form method="post" action="{% url 'users:manage_unverify' person.pk %}">{% csrf_token %}
@@ -50,6 +53,19 @@
         {% endif %}
       </div>
     </section>
+
+    {% if risk %}
+      <section class="sheet" aria-labelledby="risk-title">
+        <div class="sheet__head"><h2 class="sheet__title" id="risk-title">Fake-account risk</h2>{% include "users/manage/_risk_badge.html" %}</div>
+        <div class="risk-lists">
+          <div><h3>What raises the score</h3>
+            {% if risk.reasons %}<ul class="risk-reasons">{% for reason in risk.reasons %}<li>{{ reason }}</li>{% endfor %}</ul>{% else %}<p class="muted">Nothing</p>{% endif %}</div>
+          <div><h3>What lowers it</h3>
+            {% if risk.reassuring %}<ul class="risk-reasons">{% for reason in risk.reassuring %}<li>{{ reason }}</li>{% endfor %}</ul>{% else %}<p class="muted">Nothing yet</p>{% endif %}</div>
+        </div>
+        <p class="small muted mt-4">An automatic estimate, strongest reasons first. It can be wrong: you decide.</p>
+      </section>
+    {% endif %}
 
     <section class="sheet" aria-labelledby="details-title">
       <div class="sheet__head">
