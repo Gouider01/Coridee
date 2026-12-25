@@ -4,21 +4,22 @@ Owner: Abdallah Salhi  ·  Branch: Gestion-vehicules
 """
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db.models import ProtectedError
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from users.views import admin_required
 from . import exports
+from .ai import fields, reader
 from .forms import (
     VehicleCreateForm,
     VehicleEditForm,
     VehicleRefuseForm,
 )
-from .models import Document, Vehicle
+from .models import Document, Vehicle, document_extension_validator, validate_document_size
 from .queries import active_filters, filter_vehicles, vehicle_stats
 
 VEHICLES_PER_PAGE = 10
@@ -91,6 +92,28 @@ def vehicle_add(request):
         "vehicles/vehicle_form.html",
         {"form": form, "is_edit": False},
     )
+
+
+@login_required
+@require_POST
+def read_document(request):
+    """Sprint 3 · story 2.6 · the values read in a document, to fill the vehicle form (JSON).
+
+    The file is read in memory and forgotten: it is saved only when the driver sends the form.
+    """
+    kind, file = request.POST.get("kind"), request.FILES.get("file")
+    if kind not in Document.DocumentType.values or file is None:
+        return JsonResponse({"error": "Choose a document first."}, status=400)
+    try:
+        document_extension_validator(file)
+        validate_document_size(file)
+        lines = reader.read_lines(file)
+    except ValidationError as error:
+        return JsonResponse({"error": error.messages[0]}, status=400)
+    except reader.Unreadable as error:
+        return JsonResponse({"error": str(error)}, status=422)
+    return JsonResponse({"fields": fields.find_fields(kind, lines),
+                         "looks_like": fields.looks_like(kind, lines)})
 
 
 @login_required

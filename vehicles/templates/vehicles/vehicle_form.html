@@ -1,5 +1,8 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}{% if is_edit %}Edit {{ vehicle.plate_number }}{% else %}Register a vehicle{% endif %}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'vehicles/ocr.css' %}">{% endblock %}
+{% block extra_js %}<script src="{% static 'vehicles/ocr.js' %}"></script>{% endblock %}
 
 {% block content %}
 <header class="page-head">
@@ -19,9 +22,13 @@
 </header>
 
 <section class="sheet">
-  <form class="form" method="post" enctype="multipart/form-data" novalidate>
+  <form class="form" method="post" enctype="multipart/form-data" novalidate data-read-url="{% url 'vehicles:read_document' %}"{% if not is_edit and not form.is_bound %} data-new{% endif %}>
     {% csrf_token %}
     {% include "partials/_form_errors.html" with form=form %}
+
+    <p class="alert-box ocr-intro" data-ocr-intro hidden>
+      <strong>Save time:</strong> choose the photos or PDFs of your documents first. CoRide reads them and fills in the empty fields; you only check them.
+    </p>
 
     <fieldset class="fieldset">
       <legend class="fieldset__legend">1. Vehicle information</legend>

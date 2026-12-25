@@ -12,6 +12,7 @@ urlpatterns = [
     # Passenger / Driver (Front Office)
     path("", views.vehicle_list, name="index"),
     path("add/", views.vehicle_add, name="add"),
+    path("read-document/", views.read_document, name="read_document"),          # Sprint 3 · 2.6
     path("<int:pk>/", views.vehicle_detail, name="detail"),
     path("<int:pk>/edit/", views.vehicle_edit, name="edit"),
     path("<int:pk>/delete/", views.vehicle_delete, name="delete"),

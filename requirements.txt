@@ -8,3 +8,5 @@ opencv-python-headless>=4.10
 scikit-learn>=1.5,<1.14
 onnxruntime>=1.20
 tokenizers>=1.0,<2
+rapidocr>=3.10,<3.11
+pypdfium2>=5,<6

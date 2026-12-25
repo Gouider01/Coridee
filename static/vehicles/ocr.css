@@ -1,0 +1,15 @@
+/* Module 2 · Sprint 3 · story 2.6 · reading a document while the vehicle form is filled in */
+.ocr-intro { padding: var(--s-4); border: 1px solid var(--cobalt-200); border-radius: var(--r-md); background: var(--cobalt-50); }
+.ocr-intro[hidden] { display: none; }
+.ocr-intro { margin-bottom: 1.25rem; }
+.ocr-note { margin: .5rem 0 0; font-size: .875rem; line-height: 1.45; }
+.ocr-note[data-state="busy"]::before {
+  content: ""; display: inline-block; width: .8em; height: .8em; margin-right: .5em; vertical-align: -.08em;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
+  animation: ocr-turn .8s linear infinite;
+}
+.ocr-note[data-state="done"] { color: var(--turquoise-700); }
+.ocr-note[data-state="warn"] { color: var(--red-600); }
+.ocr-filled { outline: 2px solid var(--turquoise-400); outline-offset: 1px; }
+@keyframes ocr-turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .ocr-note[data-state="busy"]::before { animation: none; } }
