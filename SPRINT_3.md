@@ -2,6 +2,7 @@
 
 > Team **Blackberry** · 3IA · ESPRIT
 > The seven AI stories of the sprint: how to install them, how they work, how to show them.
+> What each member does, step by step: [SPRINT_3_TEAM.md](SPRINT_3_TEAM.md).
 
 ## 1. Install (once)
 
