@@ -1,0 +1,28 @@
+{# Story 1.8 · what the AI thinks of the two photos. It advises; the administrator decides. #}
+{% if person.id_document_image and person.selfie %}
+<div class="face face--{{ person.face_result|default:'none'|lower }} mt-4" role="group" aria-label="Automatic face check">
+  <div class="face__text">
+    {% if person.face_result %}
+      <strong>{{ person.get_face_result_display }}</strong>
+      <p>
+        {% if person.face_result == "MATCH" %}The selfie and the ID photo look like the same person. Check the name and the number, then verify.
+        {% elif person.face_result == "UNSURE" %}The photos are too different to be sure: compare them yourself.
+        {% elif person.face_result == "NO_MATCH" %}The selfie and the ID photo look like two different people. Compare them carefully before you verify.
+        {% elif person.face_result == "SAME_PHOTO" %}The selfie seems to be a copy of the ID photo: ask for a real selfie.
+        {% elif person.face_result == "ERROR" %}Compare the photos yourself, or run the check again.
+        {% else %}Ask for a clearer photo, or compare them yourself.{% endif %}
+      </p>
+      <span class="small muted">Automatic check · {{ person.face_checked_at|date:"j M Y, H:i" }}</span>
+    {% else %}
+      <strong>Faces not compared yet</strong>
+      <p>Run the automatic check to compare the selfie with the ID photo.</p>
+    {% endif %}
+  </div>
+  {% if person.face_percent is not None %}
+    <div class="face__score"><b>{{ person.face_percent }}%</b><span>similarity</span></div>
+  {% endif %}
+  <form method="post" action="{% url 'users:manage_check_faces' person.pk %}">{% csrf_token %}
+    <button type="submit" class="btn btn--secondary btn--sm">{% if person.face_result %}Check again{% else %}Compare the faces{% endif %}</button>
+  </form>
+</div>
+{% endif %}

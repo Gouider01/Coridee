@@ -28,6 +28,8 @@ from django.db import models
 from django.utils import timezone
 from django.utils.deconstruct import deconstructible
 
+from .ai.faces import FaceResult
+
 # --------------------------------------------------------------------------- #
 # Validators
 # --------------------------------------------------------------------------- #
@@ -238,6 +240,12 @@ class User(AbstractUser):
         related_name="verified_users", verbose_name="verified by",
     )
 
+    # Story 1.8 · the selfie compared with the ID photo by the AI (empty = not checked yet).
+    # It only advises the administrator: identity_verified is still a human decision.
+    face_result = models.CharField("face check", max_length=20, choices=FaceResult.choices, blank=True)
+    face_score = models.FloatField("face similarity", null=True, blank=True)
+    face_checked_at = models.DateTimeField("faces checked on", null=True, blank=True)
+
     # Story 1.4 · e-mail confirmation. Accounts made by the system (administrators, demo data)
     # start confirmed; the public sign-up sets it to False and sends a link.
     email_confirmed = models.BooleanField("e-mail confirmed", default=True)
@@ -404,6 +412,7 @@ class User(AbstractUser):
         self.id_document_type = ""
         self.id_document_number = ""
         self.suspension_reason = ""
+        self.face_result, self.face_score, self.face_checked_at = "", None, None
         self.unverify_identity(save=False)
         self.set_unusable_password()
         self.is_active = False
@@ -412,9 +421,22 @@ class User(AbstractUser):
         self.deleted_at = timezone.now()
         self.save()
 
-    # ----- AI hooks (Sprint 3) --------------------------------------------
-    # verify_identity_ai(): compare selfie with ID photo.
-    # check_photo(): moderate the profile photo.
+    # ----- Story 1.8 · face check (AI) ---------------------------------------
+    @property
+    def face_percent(self):
+        """The similarity as shown to the administrator, 0 to 100."""
+        return None if self.face_score is None else round(100 * min(max(self.face_score, 0), 1))
+
+    def check_faces(self):
+        """Compare the selfie with the ID photo and keep the result."""
+        from .ai import faces
+        if self.id_document_image and self.selfie:
+            self.face_result, self.face_score = faces.compare(self.id_document_image, self.selfie)
+            self.face_checked_at = timezone.now()
+        else:
+            self.face_result, self.face_score, self.face_checked_at = "", None, None
+        self.save(update_fields=["face_result", "face_score", "face_checked_at", "updated_at"])
+        return self.face_result
 
 
 # --------------------------------------------------------------------------- #
