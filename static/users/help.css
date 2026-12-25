@@ -1,0 +1,30 @@
+/* Module 1 - Users · Sprint 3 · story 1.10: help chatbot, bottom left (messages are bottom right) */
+.hb { position: fixed; left: 20px; bottom: 20px; z-index: 61; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; pointer-events: none; }
+.hb > * { pointer-events: auto; }
+.hb[hidden], .hb-panel[hidden] { display: none; }
+.hb-pill { display: inline-flex; align-items: center; gap: 10px; height: 52px; padding: 0 20px 0 8px; border-radius: 999px; cursor: pointer;
+  background: var(--sheet); color: var(--cobalt-800); border: 1px solid var(--n-300); font: 600 .95rem/1 var(--font); box-shadow: var(--lift-3);
+  transition: transform 160ms var(--ease-out); }
+.hb-pill span { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--saffron-400); color: var(--cobalt-950); font: 750 1.2rem/1 var(--display); }
+.hb-pill:hover { transform: translateY(-2px); }
+.hb-panel { display: flex; flex-direction: column; width: min(370px, calc(100vw - 28px)); height: min(520px, calc(100vh - 180px));
+  background: var(--sheet); border: 1px solid var(--n-200); border-radius: 18px; overflow: hidden; box-shadow: var(--lift-3); }
+.hb-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: 14px 16px; background: var(--cobalt-900); color: #fff; }
+.hb-head strong { display: block; font: 650 1.1rem/1.2 var(--display); }
+.hb-head span { font-size: var(--t-xs); color: var(--cobalt-200); }
+.hb-close { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
+.hb-close:hover { background: rgb(255 255 255 / .14); }
+.hb-log { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; background: var(--n-50); font-size: var(--t-sm); }
+.hb-msg { max-width: 88%; padding: 10px 14px; border-radius: 16px; background: var(--sheet); border: 1px solid var(--n-200); overflow-wrap: anywhere; }
+.hb-msg--me { align-self: flex-end; background: var(--cobalt-700); border-color: var(--cobalt-700); color: #fff; }
+.hb-msg a { display: inline-block; margin-top: 6px; font-weight: 600; }
+.hb-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.hb-options button { min-height: 36px; padding: 6px 12px; border-radius: 18px; border: 1px solid var(--cobalt-200); background: var(--cobalt-50);
+  color: var(--cobalt-800); font: 500 var(--t-xs)/1.3 var(--font); text-align: start; cursor: pointer; }
+.hb-options button:hover { border-color: var(--cobalt-500); }
+.hb-form { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
+.hb-form input[type="text"] { flex: 1; min-width: 0; height: 42px; padding: 0 14px; border: 1px solid var(--n-300); border-radius: 999px; font: inherit; font-size: 1rem; color: var(--text); background: var(--sheet); }
+.hb-form .btn { height: 42px; }
+@media (max-width: 640px) { .hb { left: 14px; bottom: 14px; } }
+@media (prefers-reduced-motion: reduce) { .hb-pill { transition: none; } }
+@media print { .hb { display: none; } }

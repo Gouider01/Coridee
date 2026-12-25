@@ -1,0 +1,23 @@
+{% load static help_bot %}
+{# Story 1.10 · help chatbot. Included once by templates/base.html, for visitors and members. #}
+<link rel="stylesheet" href="{% static 'users/help.css' %}">
+<div class="hb" id="help-bot" data-ask-url="{% url 'users:help_ask' %}" hidden>
+  <section class="hb-panel" id="hb-panel" role="dialog" aria-labelledby="hb-title" hidden>
+    <header class="hb-head">
+      <div><strong id="hb-title">CoRide help</strong><span>Automatic answers, in English. You can ask in French too.</span></div>
+      <button type="button" class="hb-close" id="hb-close" aria-label="Close help"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </header>
+    <div class="hb-log" id="hb-log" role="log" aria-live="polite" tabindex="0" aria-label="Conversation"></div>
+    <form class="hb-form" id="hb-form">
+      {% csrf_token %}
+      <label class="visually-hidden" for="hb-input">Your question</label>
+      <input id="hb-input" name="question" type="text" maxlength="300" autocomplete="off" placeholder="Ask a question" required>
+      <button type="submit" class="btn btn--trust btn--sm">Ask</button>
+    </form>
+  </section>
+  <button class="hb-pill" id="hb-toggle" type="button" aria-expanded="false" aria-controls="hb-panel">
+    <span aria-hidden="true">?</span>Help
+  </button>
+</div>
+{% help_first_suggestions as first %}{{ first|json_script:"hb-first" }}
+<script src="{% static 'users/help.js' %}" defer></script>

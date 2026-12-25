@@ -12,6 +12,9 @@ staticfiles/
 *.log
 .env
 
+# AI: language model of the help chatbot, too big for GitHub (python manage.py download_ai_models)
+users/ai/models/sentences*
+
 # IDE / OS
 .vscode/
 .idea/
