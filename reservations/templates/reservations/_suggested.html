@@ -1,0 +1,17 @@
+{# Sprint 3 · story 4.6: trips recommended from the passenger's habits. Needs: suggested #}
+{% if suggested.trips %}
+<section class="suggested" aria-labelledby="suggested-title">
+  <h2 class="suggested__title" id="suggested-title">{% if suggested.personal %}Recommended for you{% else %}Popular trips{% endif %}</h2>
+  <p class="suggested__lede">{% if suggested.personal %}Chosen from the trips you usually book. Only you see this.{% else %}Book a few trips and CoRide will suggest the ones that fit your habits.{% endif %}</p>
+  <ul class="suggested__list">
+    {% for t in suggested.trips %}
+    <li class="suggested__trip">
+      <a class="suggested__route" href="{% url 'trips:detail' t.pk %}">{{ t.departure_city }} → {{ t.arrival_city }}</a>
+      <p class="suggested__facts">{{ t.departure_datetime|date:"D j M, H:i" }} · {{ t.driver.first_name }}<br><strong>{{ t.price_per_seat }} TND</strong> · {{ t.remaining_seats }} seat{{ t.remaining_seats|pluralize }} left</p>
+      <ul class="suggested__why">{% for reason in t.reasons %}<li>{{ reason }}</li>{% endfor %}</ul>
+      <a class="btn btn--secondary btn--sm" href="{% url 'reservations:book' t.pk %}">Book<span class="visually-hidden"> {{ t.departure_city }} to {{ t.arrival_city }}</span></a>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}

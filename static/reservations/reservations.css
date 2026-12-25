@@ -28,3 +28,13 @@
 .scan-code-input { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .15em; text-transform: uppercase; }
 .scan-verdict { display: grid; gap: var(--s-3); justify-items: start; }
 .mb-4 { margin-bottom: var(--s-4); }
+
+/* Sprint 3 · story 4.6: recommended trips */
+.suggested { margin-bottom: var(--s-5); padding: var(--s-5); border-radius: var(--r-lg); background: var(--sheet); box-shadow: var(--lift-1); }
+.suggested__title { margin: 0; font-family: var(--display); font-size: var(--t-xl); color: var(--cobalt-900); }
+.suggested__lede { margin: var(--s-1) 0 var(--s-4); font-size: var(--t-sm); color: var(--text-2); }
+.suggested__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }
+.suggested__trip { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); padding: var(--s-4); border: 1px solid var(--line); border-radius: var(--r-md); }
+.suggested__route { font-weight: 600; }
+.suggested__facts { margin: 0; font-size: var(--t-sm); color: var(--text-2); }
+.suggested__why { margin: 0 0 auto; padding-left: 1.1em; font-size: var(--t-sm); color: var(--turquoise-700); }

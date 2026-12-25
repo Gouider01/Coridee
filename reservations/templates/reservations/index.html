@@ -26,6 +26,7 @@
   <div class="stat"><span class="stat__glyph stat__glyph--saffron"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg></span><div><b>{{ pending_count }}</b><span>Pending</span></div></div>
   <div class="stat"><span class="stat__glyph stat__glyph--trust"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span><div><b>{{ accepted_count }}</b><span>Accepted</span></div></div>
 </div>
+{% include "reservations/_suggested.html" %}
 <section class="sheet sheet--flush">
   {% include "reservations/_toolbar.html" %}
   {% if reservations %}

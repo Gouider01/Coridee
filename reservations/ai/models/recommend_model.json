@@ -1,0 +1,11 @@
+{
+ "start": -2.5749,
+ "weights": {
+  "route": 1.3378,
+  "return": 1.2894,
+  "time": 3.5209,
+  "price": 1.6941,
+  "known_driver": 0.928,
+  "driver_rating": 0.7757
+ }
+}

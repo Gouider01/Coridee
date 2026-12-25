@@ -27,6 +27,7 @@ from trips.models import Trip
 from users.views import admin_required
 
 from . import exports
+from .ai.recommend import recommend
 from .forms import ReservationFilterForm, SeatsForm, TicketCodeForm
 from .models import Reservation, ReservationStatus
 from .qr import qr_svg
@@ -137,6 +138,7 @@ def index(request):
         "no_shows": misses, "no_show_level": no_show_level(misses),
         "blocked_until": booking_blocked_until(request.user),
         "no_show_limit": NO_SHOW_LIMIT, "no_show_days": NO_SHOW_WINDOW_DAYS,
+        "suggested": recommend(request.user),   # Sprint 3 · 4.6
     })
 
 
@@ -149,7 +151,9 @@ def available_trips(request):
     q = request.GET.get("q", "").strip()
     if q:
         trips = trips.filter(Q(departure_city__icontains=q) | Q(arrival_city__icontains=q))
-    return render(request, "reservations/available.html", {"trips": trips, "q": q})
+    return render(request, "reservations/available.html", {
+        "trips": trips, "q": q,
+        "suggested": None if q else recommend(request.user)})   # Sprint 3 · 4.6
 
 
 @_passenger_required
