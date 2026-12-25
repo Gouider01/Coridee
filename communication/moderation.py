@@ -1,8 +1,16 @@
+"""Module 5 - what may not be written in a message or a review.
+
+1. The administrators' list of blocked words (Sprint 1, settings.COMMUNICATION_BLOCKED_TERMS).
+2. Sprint 3 · story 5.5: the AI insult filter (ai/insults.py: French, English, Tunisian dialect).
+   settings.COMMUNICATION_AI_FILTER = False turns it off.
+"""
 import os
 import re
 import unicodedata
 
 from django.conf import settings
+
+from .ai import insults
 
 
 _CHARACTER_MAP = str.maketrans(
@@ -29,7 +37,7 @@ def normalize_text(value):
 
 
 def is_blocked(value, blocked_terms=None):
-    """Match configured terms as whole words after basic obfuscation normalization."""
+    """True for a blocked word (whole words, small disguises undone) or an insult."""
     if blocked_terms is None:
         blocked_terms = getattr(
             settings,
@@ -42,7 +50,9 @@ def is_blocked(value, blocked_terms=None):
         terms = blocked_terms.split(",")
     else:
         terms = blocked_terms or ()
-    return any(
+    if any(
         term and f" {normalize_text(term.strip())} " in normalized
         for term in terms
-    )
+    ):
+        return True
+    return getattr(settings, "COMMUNICATION_AI_FILTER", True) and insults.is_insult(value)

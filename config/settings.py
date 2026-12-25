@@ -127,6 +127,8 @@ CORIDE = {
 # --- Module 5 - Communication ---------------------------------------------
 # Words refused in messages/reviews (comma separated), e.g. "word1,word2".
 COMMUNICATION_BLOCKED_TERMS = os.environ.get("CORIDE_BLOCKED_TERMS", "")
+# Story 5.5: the AI insult filter also reads messages and reviews (False: the list above only).
+COMMUNICATION_AI_FILTER = True
 # WebRTC servers for voice calls. Add a TURN server in production.
 COMMUNICATION_ICE_SERVERS = [{"urls": "stun:stun.l.google.com:19302"}]
 

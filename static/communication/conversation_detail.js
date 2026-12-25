@@ -2,6 +2,10 @@
     const list = document.getElementById("messages");
     const form = document.getElementById("send-form");
     const errorBox = document.getElementById("send-error");
+    const CONNECTION_LOST = "Connection lost. Reconnecting…";
+    const reasonOf = (data) => data.error || Object.values(data.errors || {})
+        .flatMap((errors) => errors.map((item) => item.message))
+        .join(" ");
     const status = document.getElementById("chat-status");
     const typingIndicator = document.getElementById("typing-indicator");
     const typingIndicatorLabel = document.getElementById("typing-indicator-label");
@@ -398,9 +402,10 @@
                 });
                 const data = await response.json();
                 if (!response.ok) {
-                    errorBox.textContent = data.error || "Message could not be edited.";
+                    errorBox.textContent = reasonOf(data) || "Message could not be edited.";
                     return;
                 }
+                errorBox.textContent = "";
                 content.textContent = data.content;
                 content.hidden = false;
                 editor.remove();
@@ -742,9 +747,10 @@
                 form.querySelector("button[type=submit]").disabled = true;
                 stopTyping();
             }
-            errorBox.textContent = "";
+            // Only its own warning: the reason why a message was refused must stay readable.
+            if (errorBox.textContent === CONNECTION_LOST) errorBox.textContent = "";
         } catch {
-            errorBox.textContent = "Connection lost. Reconnecting…";
+            errorBox.textContent = CONNECTION_LOST;
         } finally {
             polling = false;
             if (pollAgain) {
@@ -791,9 +797,7 @@
             });
             const data = await response.json();
             if (!response.ok) {
-                errorBox.textContent = data.error || Object.values(data.errors || {})
-                    .flatMap((errors) => errors.map((item) => item.message))
-                    .join(" ");
+                errorBox.textContent = reasonOf(data);
                 return;
             }
             form.reset();

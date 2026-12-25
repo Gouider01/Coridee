@@ -87,7 +87,7 @@ def create_message(
     if len(content) > 1000:
         raise ValidationError({"content": "Message cannot exceed 1000 characters."})
     if content and is_blocked(content):
-        raise ValidationError({"content": "Message not sent. Please rephrase it."})
+        raise ValidationError({"content": "Message not sent: it looks insulting. Please rephrase it."})
     if reply_to and reply_to.conversation_id != conversation.pk:
         raise ValidationError({"reply_to": "Replies must be in the same conversation."})
 
@@ -126,7 +126,7 @@ def edit_message(*, message, sender, content):
     if len(content) > 1000:
         raise ValidationError({"content": "Message cannot exceed 1000 characters."})
     if is_blocked(content):
-        raise ValidationError({"content": "Message not sent. Please rephrase it."})
+        raise ValidationError({"content": "Message not sent: it looks insulting. Please rephrase it."})
 
     message.content = content
     message.edited_at = timezone.now()

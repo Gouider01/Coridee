@@ -24,6 +24,7 @@ from .forms import (
     NewConversationForm,
     ReviewForm,
 )
+from .ai import insults
 from .identity import (
     get_request_participant,
     participant_for_user,
@@ -535,6 +536,7 @@ def conversation_detail(request, conversation_id):
         message.reaction_summaries = reaction_summaries.get(message.pk, [])
         message.is_mine = message.sender_participant.matches_identity(participant)
     message_form = MessageForm()
+    insults.warm_up()          # story 5.5: the filter is ready before the first message is sent
     if not conversation.is_open:
         message_form.fields["content"].disabled = True
 

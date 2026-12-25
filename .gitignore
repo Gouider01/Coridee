@@ -15,6 +15,9 @@ staticfiles/
 # AI: language model of the help chatbot, too big for GitHub (python manage.py download_ai_models)
 users/ai/models/sentences*
 
+# AI: comments used to train the insult filter (python manage.py train_insult_filter)
+communication/ai/data/
+
 # IDE / OS
 .vscode/
 .idea/

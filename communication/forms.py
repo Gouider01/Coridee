@@ -78,7 +78,7 @@ class MessageForm(forms.Form):
     def clean_content(self):
         content = self.cleaned_data["content"]
         if is_blocked(content):
-            raise forms.ValidationError("Message not sent. Please rephrase it.")
+            raise forms.ValidationError("Message not sent: it looks insulting. Please rephrase it.")
         return content
 
     def clean_attachment(self):
@@ -121,7 +121,7 @@ class MessageEditForm(forms.Form):
         if not content:
             raise forms.ValidationError("Message cannot be empty.")
         if is_blocked(content):
-            raise forms.ValidationError("Message not sent. Please rephrase it.")
+            raise forms.ValidationError("Message not sent: it looks insulting. Please rephrase it.")
         return content
 
 
@@ -148,5 +148,5 @@ class ReviewForm(forms.ModelForm):
     def clean_comment(self):
         comment = self.cleaned_data.get("comment", "").strip()
         if comment and is_blocked(comment):
-            raise forms.ValidationError("Review refused. Please rephrase your comment.")
+            raise forms.ValidationError("Review refused: it looks insulting. Please rephrase your comment.")
         return comment
