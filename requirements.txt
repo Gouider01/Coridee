@@ -4,3 +4,7 @@ openpyxl>=3.1
 reportlab>=4.0
 channels>=4.1
 daphne>=4.1
+opencv-python-headless>=4.10
+scikit-learn>=1.5,<1.14
+onnxruntime>=1.20
+tokenizers>=1.0,<2

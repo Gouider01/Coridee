@@ -7,7 +7,7 @@ from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.views.decorators.http import require_POST
@@ -27,6 +27,7 @@ from .forms import (
     SuspendForm,
 )
 from . import exports
+from .ai import chatbot, risk
 from .emails import send_confirmation, user_from_token
 from .models import User
 from .queries import active_filters, filter_users, members, user_stats
@@ -63,6 +64,7 @@ def signup(request):
         user = form.save()
         user.mark_email_unconfirmed()                   # story 1.4: the visitor proves the address
         send_confirmation(request, user)
+        user.check_faces()                              # story 1.8: helps the administrator verify faster
         login(request, user, backend="django.contrib.auth.backends.ModelBackend")
         messages.success(request, f"Welcome to CoRide, {user.first_name}! Your account is ready. "
                                   "Our team will check your ID soon. Confirm your e-mail with the link we sent you.")
@@ -83,6 +85,18 @@ class LogoutView(auth_views.LogoutView):
         response = super().post(request, *args, **kwargs)
         messages.info(request, "You are logged out. See you on the road!")
         return response
+
+
+# ---- Story 1.10 · help chatbot, open to visitors too ------------------------------
+@require_POST
+def help_ask(request):
+    if "open" in request.POST:                          # the chat was just opened: prepare the model
+        chatbot.warm_up()
+        return HttpResponse(status=204)
+    question = (request.POST.get("question") or "").strip()[:chatbot.MAX_QUESTION]
+    if not question:
+        return JsonResponse({"error": "Type a question first."}, status=400)
+    return JsonResponse(chatbot.answer(question, request.user))
 
 
 # --------------------------------------------------------------------------- #
@@ -108,7 +122,10 @@ def profile_edit(request):
         was_verified = request.user.identity_verified
         identity_changed = form.identity_changed
         email_changed = "email" in form.changed_data
+        photos_changed = {"id_document_image", "selfie"} & set(form.changed_data)
         form.save()
+        if photos_changed:                              # story 1.8: the old result no longer applies
+            request.user.check_faces()
         if email_changed:                               # story 1.4: a new address must be confirmed again
             request.user.mark_email_unconfirmed()
             send_confirmation(request, request.user)
@@ -233,7 +250,7 @@ def manage_list(request):
     querystring.pop("page", None)
     everyone = members()
     return render(request, "users/manage/list.html", {
-        "page": page, "people": page.object_list, "form": form, "email_filter": True,
+        "page": page, "people": risk.assess(page.object_list), "form": form, "email_filter": True,
         "chips": active_filters(form), "querystring": querystring.urlencode(),
         "page_range": page.paginator.get_elided_page_range(page.number, on_each_side=2, on_ends=1),
         "total": everyone.count(),
@@ -267,7 +284,42 @@ def manage_export(request, fmt):
 def manage_detail(request, pk):
     person = get_object_or_404(User, pk=pk, deleted_at__isnull=True)
     fire_seal = request.GET.get("fired") == "1" and person.identity_verified
-    return render(request, "users/manage/detail.html", {"person": person, "fire_seal": fire_seal})
+    return render(request, "users/manage/detail.html", {
+        "person": person, "fire_seal": fire_seal,
+        "risk": None if person.is_administrator else risk.assess_one(person),
+    })
+
+
+@admin_required
+@require_POST
+def manage_check_faces(request, pk):
+    """Story 1.8 · compare the selfie with the ID photo again (or for the first time)."""
+    person = get_object_or_404(User, pk=pk, deleted_at__isnull=True)
+    if not (person.id_document_image and person.selfie):
+        messages.error(request, "This user has not uploaded both an ID photo and a selfie yet.")
+    else:
+        person.check_faces()
+        messages.info(request, f"Face check of {person.get_full_name()}: {person.get_face_result_display()}.")
+    return redirect("users:manage_detail", pk=person.pk)
+
+
+@admin_required
+def manage_risk(request):
+    """Story 1.9 · every member with a fake-account risk score, the riskiest first."""
+    everyone = members().exclude(user_type=User.UserType.ADMINISTRATOR)
+    scored = sorted(risk.assess(everyone), key=lambda pair: (-pair[1].score, -pair[0].pk))
+    counts = {level: sum(r.level == level for _, r in scored) for level, _ in risk.LEVELS}
+    level = request.GET.get("level")
+    if level in counts:
+        scored = [pair for pair in scored if pair[1].level == level]
+    else:
+        level = ""
+    page = Paginator(scored, USERS_PER_PAGE).get_page(request.GET.get("page"))
+    return render(request, "users/manage/risk.html", {
+        "page": page, "level": level, "counts": counts, "total": sum(counts.values()), "levels": risk.LEVELS,
+        "querystring": f"level={level}" if level else "",
+        "page_range": page.paginator.get_elided_page_range(page.number, on_each_side=2, on_ends=1),
+    })
 
 
 @admin_required

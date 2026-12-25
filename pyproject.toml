@@ -6,9 +6,13 @@ dependencies = [
     "channels>=4.1",
     "daphne>=4.1",
     "Django>=5.2,<5.3",
+    "onnxruntime>=1.20",
+    "opencv-python-headless>=4.10",
     "openpyxl>=3.1",
     "Pillow>=10.0",
     "reportlab>=4.0",
+    "scikit-learn>=1.5,<1.14",
+    "tokenizers>=1.0,<2",
 ]
 
 [tool.uv]
